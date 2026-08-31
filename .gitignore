@@ -1,0 +1,12 @@
+# 本地参考用的 DSH 官方源码快照（不上游仓库，体积大，不入库）
+/deepseek-harness/
+ 
+# 下载缓存
+*.tar.gz
+ 
+# Node / 测试产物
+node_modules/
+dist/
+lib/
+coverage/
+*.log
