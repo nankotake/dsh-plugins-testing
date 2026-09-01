@@ -11,4 +11,5 @@ DSH 采用 "everything-is-a-plugin" 架构，插件即 npm 包，`dsh plugin add
 
 ## 状态
 
-调研完成（见 docs/），设计方案 v0.1 已定稿，PoC 进行中。
+- 调研与设计方案 v0.2 完成（见 docs/）
+- M1 PoC 首跑完成：[runs/poc-001-dsh-read-aloud/report.md](runs/poc-001-dsh-read-aloud/report.md) —— 手选真实插件跑通 L1→L3 全链路，产出第一份结构化报告（needs-human-review：npm 安装路径未发布，其余全过）

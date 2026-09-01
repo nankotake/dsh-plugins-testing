@@ -5,6 +5,7 @@
 *.tar.gz
  
 # Node / 测试产物
+.scratch/
 node_modules/
 dist/
 lib/

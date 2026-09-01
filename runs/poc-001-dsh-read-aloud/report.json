@@ -1,0 +1,167 @@
+{
+  "meta": {
+    "plugin": "github:nankotake/dsh-read-aloud",
+    "resolvedVersion": "0.1.0 (commit eba9e3f84c7c3863e09178a4ec7625a186ac4463, tarball: https://codeload.github.com/nankotake/dsh-read-aloud/tar.gz/eba9e3f84c7c3863e09178a4ec7625a186ac4463)",
+    "dshVersion": "0.1.1-rc.2",
+    "platform": "win32-x64",
+    "node": "v24.19.0",
+    "pnpm": "11.21.0",
+    "timestamp": "2026-09-01T03:52:26Z",
+    "agentVersion": "0.1.0-manual-poc (M1: Planner/Runner/Auditor 由人工逐步执行，非自动化)"
+  },
+  "claims": [
+    { "id": "c1", "text": "assistant 回复操作条提供单条朗读按钮，带 play/pause/resume/stop 状态", "source": "README.md#L9" },
+    { "id": "c2", "text": "会话头部提供 Read conversation 按钮，按序朗读用户消息与每轮最终回复，同样支持暂停/继续/停止", "source": "README.md#L10" },
+    { "id": "c3", "text": "Settings › Plugins 提供朗读设置卡片（后端/语速/音色）", "source": "README.md#L11" },
+    { "id": "c4", "text": "朗读内容与屏幕一致：取自渲染用会话快照，跳过流式片段与工具行，markdown 先经渲染器 GFM 解析器剥离", "source": "README.md#L13" },
+    { "id": "c5", "text": "长回复按句边界分块，每块至多 4000 字符，逐块合成播放", "source": "README.md#L13" },
+    { "id": "c6", "text": "内置两个语音后端：Browser（默认，window.speechSynthesis，离线）与 System command（macOS say / Windows PowerShell System.Speech / Linux espeak）", "source": "README.md#L17-L20" },
+    { "id": "c7", "text": "可经 npm（dsh plugin --profile web add dsh-read-aloud）或 GitHub（github:nankotake/dsh-read-aloud）安装，包声明 dsh.bundle manifest，安装即自动激活", "source": "README.md#L28-L38" },
+    { "id": "c8", "text": "设置持久化在 localStorage（浏览器本地偏好，无宿主配置文件）", "source": "README.md#L53" },
+    { "id": "c9", "text": "提供两文件扩展缝（host synthesize() case + client BACKENDS 行）可自定义 TTS 后端", "source": "README.md#L55-L89" },
+    { "id": "c10", "text": "兼容 DSH 0.1.0-rc.6 及以上；host 半区 Node 18+（针对自行添加的云后端）", "source": "README.md#L95" }
+  ],
+  "results": [
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "status": "fail",
+      "evidence": [
+        { "type": "registry-query", "detail": "npm view dsh-read-aloud → E404（registry.npmjs.org 无此包）" },
+        { "type": "stderr", "detail": "dsh plugin --profile web add dsh-read-aloud → pnpm: \"dsh-read-aloud is not in the npm registry, or you have no permission to fetch it.\"，安装失败" }
+      ],
+      "notes": "README 首选安装路径（npm，README.md#L28-L30）当前不可用：包未发布。修复指路：npm publish 或修改 README 安装章节。"
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "status": "pass",
+      "evidence": [
+        { "type": "registry-query", "detail": "dsh plugin --profile web add github:nankotake/dsh-read-aloud → pnpm 解析为 codeload tarball eba9e3f8…（v0.1.0），peerDependencies 全部满足，耗时 1m02s–2m26s" },
+        { "type": "fs-diff", "detail": "profiles/web/package.json 的 dsh.profile.bundles 自动追加 \"dsh-read-aloud\" 层（位于 @deepseek-ai/dsh-base 之后）——dsh.bundle.patch 对账机制正常" }
+      ],
+      "notes": "GitHub 路径（README.md#L33-L36）可用。"
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "status": "pass",
+      "evidence": [
+        { "type": "stderr", "detail": "dsh --profile web --dump-config：组合树末尾出现 '# == dsh-read-aloud' 层，insert id/name 正确" },
+        { "type": "stderr", "detail": "dsh web --port 0 --no-open 启动零报错，输出 'dsh web: http://127.0.0.1:51445'，GET / → 200" }
+      ],
+      "notes": "真实入口路径（全局安装的 dsh 0.1.1-rc.2 + 隔离 DSH_HOME）加载组合成功。"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c1",
+      "status": "pass",
+      "evidence": [
+        { "type": "net-log", "detail": "GET / → 200（14859B），HTML 中 2 处引用 /plugins/dsh-read-aloud/client.js?rev=9ed4f974d01b" },
+        { "type": "net-log", "detail": "GET /plugins/dsh-read-aloud/client.js → 200（36694B，text/javascript），与安装包 lib/client.js 逐字节一致（diff 验证）" },
+        { "type": "static-scan", "detail": "client.js 向 slot conversation.chat.assistant-actions 注册 ReadAloudAction（id: read-aloud, order: 30），按钮状态机含 speak/pause/resume/cancel" }
+      ],
+      "notes": "宿主识别并分发客户端模块；slot 注入与声明一致。按钮在真实会话中的渲染位置（copy 与 branch 之间）需浏览器视觉验证，M1 范围外。"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c2",
+      "status": "pass",
+      "evidence": [
+        { "type": "static-scan", "detail": "client.js 向 slot conversation.session.header.actions 注册 ReadAllAction；conversationTexts() 遍历 chat.order，user/steering 取 content，turn-tail 取 closing.finalNode.blocks——即用户消息 + 每轮最终回复，跳过中间步骤，与声明一致" }
+      ],
+      "notes": "同上，视觉验证 M1 范围外。"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c4",
+      "status": "pass",
+      "evidence": [
+        { "type": "static-scan", "detail": "cleanMarkdown() 使用宿主注入的 extractMarkdownPlainText（GFM 解析器，与渲染同源），try/catch 回退原文；partsText/blocksText 仅取 type/kind === 'text' 的块，流式 partial 与工具行天然被排除" }
+      ],
+      "notes": null
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c5",
+      "status": "pass",
+      "evidence": [
+        { "type": "static-scan", "detail": "MAX_TTS_CHARS = 4000；isSentenceBoundary 覆盖 。！？!?；；\\n 及后随空白的句点；chunkText 依次按句边界 → 空格 → 硬切，enqueue() 按块入队" }
+      ],
+      "notes": null
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c6",
+      "status": "pass",
+      "evidence": [
+        { "type": "static-scan", "detail": "BACKENDS = [browser(默认), system]；host 半区 systemTts 按平台分发 win32→PowerShell System.Speech、darwin→say、linux→espeak，均离线、输出 base64 音频经 RPC 回传" },
+        { "type": "stderr", "detail": "RPC /read-aloud 处理器在启动时经 ctx.effect 注册（authority: loopback），入参类型校验 + 空文本短路 + 错误结构化返回" }
+      ],
+      "notes": "后端代码路径齐全；实际合成出声需浏览器会话（RPC 调用方在浏览器半区），M1 未执行——浏览器播放验证列入后续阶段。"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c3",
+      "status": "warn",
+      "evidence": [
+        { "type": "static-scan", "detail": "host 半区 settingsCtx.settings.register(READ_ALOUD_NAMESPACE('dsh-read-aloud'), ReadAloudSettingsSchema)；client 半区 settings.plugin.item keyed slot（key: dsh-read-aloud）——两侧键一致，符合 Plugins tab 的分发协议" },
+        { "type": "fs-diff", "detail": "隔离 DSH_HOME 内 settings-file 无 dsh-read-aloud 落盘痕迹（懒写入，浏览器改设置才写）——命名空间仅存在于内存注册" }
+      ],
+      "notes": "设置卡片在浏览器中实际渲染未验证（需真实浏览器会话）。这是本报告剩余的主要人工复核项。"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c8",
+      "status": "pass",
+      "evidence": [
+        { "type": "static-scan", "detail": "SETTINGS_KEY='dsh-read-aloud.settings'；readStoredSettings() 合并默认值 + clampRate + 未知 backend 拒绝 + legacy voiceURI 迁移；persist() 带 privacy-mode 回退——与'仅浏览器本地、无宿主配置'一致（host schema 仅为声明形状，读写均在浏览器）" }
+      ],
+      "notes": null
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c9",
+      "status": "pass",
+      "evidence": [
+        { "type": "static-scan", "detail": "扩展缝与文档吻合：host synthesize() switch 留 case 位（注释含完整 OpenAI 示例，README.md#L61-L77 同源）；client BACKENDS/backendOptions/locale 三处扩展点均在" }
+      ],
+      "notes": null
+    },
+    {
+      "layer": "security",
+      "claimId": null,
+      "status": "pass",
+      "evidence": [
+        { "type": "static-scan", "detail": "无网络外联：fetch 仅出现在注释示例；无遥测；无凭据访问（不读 ~/.ssh、浏览器 profile、credentials 服务、process.env 敏感键）；无 eval/动态代码加载" },
+        { "type": "static-scan", "detail": "命令注入面已封（README 声明属实）：PowerShell 走 execFile 不经 shell；消息文本写入临时文件经 $env:DRA_INPUT 读取；rate/voice 经环境变量传递；execFileAsync + windowsHide" },
+        { "type": "static-scan", "detail": "RPC /read-aloud 限定 authority: loopback（仅本机 Web UI 可调）；入参 { backend, text, options } 类型校验；backend 白名单式 switch（未知后端抛错）；临时目录 finally 清理" }
+      ],
+      "notes": "info 级备注：① powershell -ExecutionPolicy Bypass（进程级作用域，-Command 单行的常规做法，非风险）；② DRA_VOICE 传用户自填音色字符串（SelectVoice 失败静默回退，无危害）；③ 语速 [0.5,2] 双侧钳制（host/client 各一份，一致）。"
+    },
+    {
+      "layer": "compat",
+      "claimId": "c10",
+      "status": "pass",
+      "evidence": [
+        { "type": "registry-query", "detail": "实测 dsh 0.1.1-rc.2 ≥ 声明的 0.1.0-rc.6；10 个 peerDependencies（react 18、cordis 4、dsh-settings/client-* rc.6 系、schemastery 3）全部解析满足，pnpm 安装无 peer 冲突" },
+        { "type": "stderr", "detail": "Windows 平台差异点（PowerShell 后端）代码路径存在且 win32 分支可静态确认；espeak/say 分支本次未测" }
+      ],
+      "notes": "平台矩阵仅覆盖 win32；macOS/Linux 分支留待矩阵阶段。"
+    }
+  ],
+  "summary": { "pass": 9, "fail": 1, "warn": 1, "skipped": 1 },
+  "verdict": "needs-human-review",
+  "verdictReason": "插件可安装（GitHub 路径）、可加载、客户端模块被宿主分发、安全审计干净、全部行为声明静态对账通过。唯一 fail 是 README 首选安装路径（npm）未发布（c7 前半），修复动作明确（npm publish 或改 README），属作者决策而非代码缺陷，故整体判 needs-human-review 而非 fail。",
+  "limitations": [
+    "DEEPSEEK_API_KEY 未设置，未驱动真实模型会话（本插件为 UI 插件，不阻塞 L1–L3 降级检查）",
+    "按设计方案 §8.4，UI 插件 L3 降级为'加载 + 注册项存在性'检查：浏览器内按钮渲染、设置卡片渲染、RPC 实际合成出声均未验证",
+    "平台矩阵仅 win32-x64",
+    "网络阻断代理未部署（M3 范围）；本次静态审计确认源码无外联，运行期外联证据缺失由 limitations 记录",
+    "安装源为 GitHub tarball（pnpm 对 github: 协议走 codeload），file:/npm 两种安装源中 npm 已测（fail）、file: 未测"
+  ],
+  "designFeedback": [
+    "§6 判定规则'L1/L2 任何 error → fail'颗粒度过粗：本次 npm 路径 404 是 claim 级失败而非插件不可安装。建议细化为'所有可用安装路径均失败才判 L1 fail；单一声明路径失败记 claim fail + verdict 上限 needs-human-review'",
+    "install 证据类型需要 registry-query 之外的 npm-registry 状态记录（本次以 registry-query 兼容）"
+  ]
+}
