@@ -1,6 +1,6 @@
 # DSH 插件测试 Agent 设计方案
 
-- 版本：v0.4（草案）
+- 版本：v0.5（草案）
 - 日期：2026-09-01
 - 状态：待评审
 - 依赖调研：[docs/research-ecosystem.md](research-ecosystem.md)
@@ -78,6 +78,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek 官方开源的 agent harness，架构�
 - **启动与资源**：统一 `--port 0` + `--no-open` 启动 web（系统挑空闲端口，避开宿主已跑实例）；Runner 自持全部资源（进程、端口、临时目录），失败路径也要清理（对齐官方 e2e 资源自持规则）。
 - **隔离等级**：按 D8 阶梯执行，报告 meta 记录本次 run 的等级。
 - **版本 pin 落地**：插件 resolved commit 从 profile 的 `pnpm-lock.yaml` 读取（pnpm 将 `github:` 协议解析为 codeload tarball，lockfile 记录确切 commit 与完整性摘要）。
+- **Windows leg**：默认在 Windows Sandbox 内执行——`.wsb` 映射测试目录，bootstrap 装 Node、跑 harness、报告写回映射目录；Sandbox 不可用时降级为宿主直跑，须同时满足软隔离清单：`DSH_HOME` 临时化、`USERPROFILE`/`APPDATA`/`LOCALAPPDATA` 重定向（拦截插件配置里 `~` 展开逃逸）、env 白名单（剥离宿主真实 key）、独立 npm prefix（不污染全局，PoC-001 的教训）、测试前后对真实 `~/.dsh` 与敏感目录快照 diff（宿主污染检查，任何意外写入 = fail）。
 - 启动采用 `packages/test-support/loader-smoke` 同款方式：隔离 cwd、真实 bin、deadline、stdout/stderr 全量捕获。
 - 驱动采用 `packages/sdk/client` 的 `HarnessClient`（spawn `dsh --profile` 子进程、`prompt()`、订阅 session 事件）。
 - 运行时证据采集（这是安全审计的数据来源）：
@@ -112,7 +113,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek 官方开源的 agent harness，架构�
 | D6 | 恶意插件假设：动态执行一律在可丢弃环境（M2 起动态执行默认在 Linux 容器内——容器隔离前置，见 D9；宿主仅在静态审计通过后承担 L5 Windows 平台验证，配套 L2 阶梯措施）                                                                                                   | 测试机上有真实凭据，这是硬约束（见 §8）                                                                                           |
 | D7 | 静态代码审计以自研 TS AST 规则为主体；依赖漏洞用`npm audit` / osv-scanner，许可证用 licensee，一般缺陷用 oxlint/eslint（仅提示）；不引入 Sonar 类通用重型 SAST，Semgrep 留待 M4 容器化阶段评估 | DSH 扩展模型是通用规则库里不存在的概念，规则必须自研；被测对象是小体量插件包，重型平台投入产出比不成立；Semgrep 原生不支持 Windows |
 | D8 | 隔离等级阶梯：L0 宿主直跑（仅限自研/可信插件 PoC）→ L1 加隔离 DSH_HOME 与端口隔离 → L2 加临时 HOME + 敏感目录挂空 + 网络阻断代理（宿主平台验证的最低线）→ L3 Linux 容器（M2 起为默认执行环境，见 D9）；报告 meta 记录本次 run 的隔离等级 | PoC-001 以 L1 跑通全链路，但插件代码仍以宿主完整权限运行，仅对可信对象成立；测试机为 Administrator 账户进一步放大风险（见 §8.1） |
-| D9 | 隔离与平台验证正交：Linux 容器承担安全隔离与 Linux leg（M2 起，不等 M3）；Windows 语义验证（PowerShell、node-pty、路径等）在宿主真机（静态审计通过后）与 CI windows runner 上做；Windows 容器仅作实验性 spike，不进主线 | Linux 容器内没有 Windows 语义（实测 node:24-alpine 无 PowerShell）；Windows 容器三重约束：本机 Containers 功能未启用、build 26200 无精确匹配镜像（只能 Hyper-V 隔离）、Docker Desktop 引擎互斥切换——成本高收益低 |
+| D9 | 隔离与平台验证正交：Linux 容器承担安全隔离与 Linux leg（M2 起，不等 M3）；Windows 语义验证（PowerShell、node-pty、路径等）默认在 **Windows Sandbox** 内执行（一次性内核级隔离环境，2026-09-01 已启用、待重启生效），宿主直跑为降级方案（须满足 §4.2 软隔离清单），CI 用 windows runner；**Windows 容器 spike 砍掉**——Sandbox 以真实客户端 Windows 语义覆盖其用途，且无 build 匹配与引擎互斥问题 | Linux 容器内没有 Windows 语义（实测 node:24-alpine 无 PowerShell）；Sandbox 冷启动 30–60s，只做低流量 Windows leg，不承载生态批量测试；批量隔离仍靠 Linux 容器并发 |
 
 ## 6. 报告格式（草案）
 
@@ -166,7 +167,7 @@ fixtures/        测试夹具插件（含故意的"坏插件"，用于自测 Aud
 
 ## 8. 风险与开放问题
 
-1. **测试 Agent 自身被恶意插件攻击**（最高优先级）。本地动态执行期凭据暴露面必须压到零：临时 HOME、网络默认阻断、敏感目录挂空。M3 起迁入容器/VM（Windows 上优先考虑 WSL2 + 网络命名空间，或 Dev Container）。PoC-001 确认现状隔离仅为 D8 的 L1，且测试机为 Administrator 账户——**容器化（M2）之前，生态陌生插件一律不进入动态执行；容器化后，宿主仅承担静态审计通过插件的 Windows 平台验证**。
+1. **测试 Agent 自身被恶意插件攻击**（最高优先级）。本地动态执行期凭据暴露面必须压到零：临时 HOME、网络默认阻断、敏感目录挂空。M3 起迁入容器/VM（Windows 上优先考虑 WSL2 + 网络命名空间，或 Dev Container）。PoC-001 确认现状隔离仅为 D8 的 L1，且测试机为 Administrator 账户——**容器化（M2）之前，生态陌生插件一律不进入动态执行；容器化后，Windows 语义验证走 Windows Sandbox（D9），宿主直跑仅为降级**。
 2. **dsh 破坏性变更**：developer preview 阶段 Loader/SDK 接口会漂移。对策：版本矩阵跑在 CI 上，上游发版时 fixtures 全量回归，报告里显式标注适配的 dsh 版本区间。
 3. **声明抽取的可靠性**：README 宣传与真实能力可能严重不符（这正是要测的东西），Planner 抽取本身也可能幻觉。对策：每条 claim 必须带 source 引用；抽取与判定分离，判定只看证据。
 4. **"行为一致"判定的颗粒度**：UI 类插件（生态里最大类）难以程序化断言视觉行为。M1 先覆盖非 UI 插件（tools/hooks/skills/MCP），UI 插件降级为"加载 + 声明的注册项存在性"检查，视觉验证后续接浏览器截图比对。浏览器阶段造会话内容用 session fixtures / llm-replay 保持无 key——PoC-001 确认无 API key 不阻塞 L1–L3 降级检查，但会话里没有 assistant 消息时单条按钮无从渲染，造数据是视觉验证的前置。
@@ -178,8 +179,8 @@ fixtures/        测试夹具插件（含故意的"坏插件"，用于自测 Aud
 | M0 调研     | 生态 + 源码调研，本方案                                              | 已完成                    |
 | M1 PoC      | 手选真实插件手动跑通 L1→L3 全链路                                  | **已完成**（2026-09-01，dsh-read-aloud，见 [runs/poc-001-dsh-read-aloud/report.md](../runs/poc-001-dsh-read-aloud/report.md)） |
 | M2 自动化   | PoC 已验证的步骤脚本化：安装路径矩阵探测、`--dump-config`、boot（`--port 0`）、客户端模块完整性 diff、needs-browser 清单渲染；执行环境迁入 Linux 容器（镜像走国内源——本机 docker.io 直连不通，daocloud/1ms 实测可用）；批量跑 3~5 个真实插件 | 一条命令出报告；陌生插件仅在容器内动态执行 |
-| M3 安全审计 | 静态规则库 + 网络/文件证据采集 + 恶意 fixtures 自测                  | 对已知坏插件给出 fail     |
-| M4 规模化   | dsh 版本矩阵（CI 加 windows runner leg）、对接 awesome list 收录流程；Windows 容器 spike 结论决定是否进平台矩阵 | CI 定时跑生态抽样         |
+| M3 安全审计 | 静态规则库 + 网络/文件证据采集 + 恶意 fixtures 自测；Windows Sandbox 执行通道（.wsb + bootstrap）建成 | 对已知坏插件给出 fail     |
+| M4 规模化   | dsh 版本矩阵（三 leg：Linux 容器、Windows Sandbox、CI windows runner）、对接 awesome list 收录流程 | CI 定时跑生态抽样         |
 
 ## 10. 实测反哺记录
 
@@ -195,6 +196,7 @@ fixtures/        测试夹具插件（含故意的"坏插件"，用于自测 Aud
 | PoC-001 | 全程以宿主完整权限 + Administrator 账户运行插件代码 | D8 隔离等级阶梯、§8.1 |
 | PoC-001 | 无 API key 不阻塞 UI 插件 L1–L3 降级检查 | §8.4 造数据前置说明，原则 3 得到验证 |
 | 用户决策 + Docker 实测 2026-09-01 | 容器隔离前置（不等 M3）；Linux 容器可隔离但不能验证 Windows 语义；Windows 容器受 Containers 功能未启、build 26200 无匹配镜像、引擎互斥三重约束；docker.io 直连不通需走国内镜像源 | D6/D8 修订、新增 D9、M2 容器化、M4 调整 |
+| 用户决策 + Sandbox 启用 2026-09-01 | Windows Sandbox 获批启用（重启后生效）——Windows leg 主线改为 Sandbox，宿主直跑降级（软隔离清单），Windows 容器 spike 砍掉 | D9 修订、§4.2 软隔离清单、M3/M4 调整 |
 
 ## 11. 参考
 
