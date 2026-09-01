@@ -1,6 +1,6 @@
 # DSH 插件测试 Agent 设计方案
 
-- 版本：v0.2（草案）
+- 版本：v0.3（草案）
 - 日期：2026-09-01
 - 状态：待评审
 - 依赖调研：[docs/research-ecosystem.md](research-ecosystem.md)
@@ -20,13 +20,13 @@ DeepSeek Harness（`dsh`）是 DeepSeek 官方开源的 agent harness，架构�
 
 对输入的一个 DSH 插件（npm 包名 / git 仓库 / 本地路径），自动化产出一份可复现的测试报告，覆盖：
 
-| #  | 维度                | 回答的问题                                             |
-| -- | ------------------- | ------------------------------------------------------ |
-| L1 | 可安装性 Install    | 在干净的 profile 里 `dsh plugin add` 能否成功？        |
-| L2 | 可加载性 Load       | 真实 Loader 组合能否启动？服务接线是否报错？           |
-| L3 | 行为一致性 Behavior | 插件的实际行为与它宣称的能力是否一致？                 |
+| #  | 维度                    | 回答的问题                                                    |
+| -- | ----------------------- | ------------------------------------------------------------- |
+| L1 | 可安装性 Install        | README 声明的每条安装路径（npm / git / 本地）在干净 profile 里逐一能否成功？ |
+| L2 | 可加载性 Load           | 真实 Loader 组合能否启动？服务接线是否报错？                  |
+| L3 | 行为一致性 Behavior     | 插件的实际行为与它宣称的能力是否一致？                        |
 | L4 | 安全与代码审计 Security | 风险模式（凭据外传、越权 hook、注入）、依赖漏洞、许可证合规？ |
-| L5 | 兼容性 Compat       | 对 dsh 版本、平台（Windows/macOS/Linux）的兼容面如何？ |
+| L5 | 兼容性 Compat           | 对 dsh 版本、平台（Windows/macOS/Linux）的兼容面如何？        |
 
 ### 非目标
 
@@ -38,7 +38,7 @@ DeepSeek Harness（`dsh`）是 DeepSeek 官方开源的 agent harness，架构�
 
 沿用 dsh 官方测试哲学（`deepseek-harness/docs/testing.md`），这是我们最大的方法论资产：
 
-1. **Verify the world, not the self-report**：所有断言通过外部观测（重读文件系统、检查网络出口、检查注册表状态）完成，绝不采信插件自己的输出文本作为通过依据。
+1. **Verify the world, not the self-report**：所有断言通过外部观测（重读文件系统、检查网络出口、检查注册表状态）完成，绝不采信插件自己的输出文本作为通过依据。**取证从宿主自身产物出发**（首页 HTML、组合树 dump、pnpm-lock），不猜内部路径——PoC-001 中 4 个猜测的模块端点全部 404，真实路径 `/plugins/<name>/client.js` 是从首页 HTML 提取的。
 2. **真实入口路径**：用真实 `dsh` bin + 真实 Loader 组合启动插件（等价于官方 `loader-smoke` 的做法），不手搭测试 ctx。
 3. **无 key 可复现优先**：默认用 `llm-replay` / `llm-mock-server` 驱动模型边界，保证报告可复现、CI 可跑；真实模型冒烟作为可选的附加层。
 4. **测试环境与被测物同权隔离**：测试 Agent 本身也运行不可信的第三方代码，必须假设插件是恶意的（见 §8 风险）。
@@ -73,7 +73,11 @@ DeepSeek Harness（`dsh`）是 DeepSeek 官方开源的 agent harness，架构�
 
 ### 4.2 Runner（执行引擎）
 
-- 每次测试创建**全新临时 profile 目录 + 临时 HOME**，`dsh plugin --profile <tmp> add <包>`，从零安装。
+- **安装路径矩阵**：对 README 声明的每条安装路径逐一测试——先做注册表存在性探测（`npm view`，秒级快失败），再实际 `dsh plugin add`；单条路径失败不阻断其余路径（PoC-001：npm 404，GitHub 路径可用）。
+- **profile 语义**：`dsh web` 即 `--profile web` 的别名，**不接受 `--profile` 覆盖**——UI 插件的标准测法是把插件装进隔离 DSH_HOME 下名为 `web` 的 profile 后 `dsh web` 启动；headless/非 UI 插件用 `dsh --profile <name> "任务"` 一次性驱动。
+- **启动与资源**：统一 `--port 0` + `--no-open` 启动 web（系统挑空闲端口，避开宿主已跑实例）；Runner 自持全部资源（进程、端口、临时目录），失败路径也要清理（对齐官方 e2e 资源自持规则）。
+- **隔离等级**：按 D8 阶梯执行，报告 meta 记录本次 run 的等级。
+- **版本 pin 落地**：插件 resolved commit 从 profile 的 `pnpm-lock.yaml` 读取（pnpm 将 `github:` 协议解析为 codeload tarball，lockfile 记录确切 commit 与完整性摘要）。
 - 启动采用 `packages/test-support/loader-smoke` 同款方式：隔离 cwd、真实 bin、deadline、stdout/stderr 全量捕获。
 - 驱动采用 `packages/sdk/client` 的 `HarnessClient`（spawn `dsh --profile` 子进程、`prompt()`、订阅 session 事件）。
 - 运行时证据采集（这是安全审计的数据来源）：
@@ -90,21 +94,24 @@ DeepSeek Harness（`dsh`）是 DeepSeek 官方开源的 agent harness，架构�
   - **一般代码缺陷**：oxlint/eslint 安全规则集，仅产出"人工复核指路"，不参与判定。
   - **声明-实现一致性**：源码实际注册的 tools/hooks/skills 与 Planner 的 claims 逐条对账（宣称 46 个工具就数 AST 里注册了几个）。
 - **动态层**（运行后）：把 Runner 采集的证据对照静态声明判定（例如 README 说"纯本地"但代理日志里有外联 → 直接 FAIL）。
+- **UI 插件外部观测原语**（PoC-001 验证有效）：从宿主首页 HTML 提取 `/plugins/<name>/client.js?rev=…` 引用，拉取并与安装包内 client 入口逐字节 diff（分发完整性）；`--dump-config` 确认 bundle 层叠加。
+- **needs-browser 清单**：凡"代码已证实、浏览器未验证"的检查（设置卡片渲染、RPC 实际合成出声等）显式列入报告"未验证项"，状态记 warn，**不计 pass**——这是报告剩余人工复核面的显式边界。
 - 产出：
   - `report.json`：机器可读，schema 见 §6；
   - `report.md`：人读版，含每条判定的证据摘录与"人工复核指路"（具体到文件与行）。
 
 ## 5. 关键技术决策
 
-| #  | 决策                                                                                                               | 理由                                                                                   |
-| -- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| D1 | 复用官方 `packages/test-support/*` 六件套（loader-smoke、llm-mock-server、llm-replay、session-snapshot 等）       | 它们就是官方"测一个真实组合"的答案，自己重写等于对抗 Loader 的所有细节                 |
-| D2 | 用 TypeScript 实现，跑在 dsh 的 Node 运行时约定上                                                                  | 与 SDK/test-support 同语言，类型直接对上                                               |
-| D3 | 每个用例必须声明"证据来源"（registry 查询 / fs diff / 代理日志 / session 事件），不接受"agent 说它做完了"          | 官方 testing.md 的核心原则，防作弊式通过                                               |
-| D4 | 版本 pin：每个 run 记录 `dsh` 版本、pnpm 版本、Node 版本、插件解析到的确切版本；报告按 (插件, dsh版本) 二元组组织 | dsh 处于 developer preview，破坏性变更是常态                                           |
-| D5 | Windows 为一等平台                                                                                                 | 生态里 WSL/Windows 兼容是重灾区（awesome list 有专门分类），且我们的开发机就是 Windows |
-| D6 | 恶意插件假设：动态执行一律在可丢弃环境（本地先做临时 HOME + 网络阻断代理；M3 起迁移到容器/VM）                     | 测试机上有真实凭据，这是硬约束（见 §8）                                               |
-| D7 | 静态代码审计以自研 TS AST 规则为主体；依赖漏洞用 `npm audit` / osv-scanner，许可证用 licensee，一般缺陷用 oxlint/eslint（仅提示）；不引入 Sonar 类通用重型 SAST，Semgrep 留待 M4 容器化阶段评估 | DSH 扩展模型是通用规则库里不存在的概念，规则必须自研；被测对象是小体量插件包，重型平台投入产出比不成立；Semgrep 原生不支持 Windows |
+| #  | 决策                                                                                                                                                                                             | 理由                                                                                                                               |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| D1 | 复用官方`packages/test-support/*` 六件套（loader-smoke、llm-mock-server、llm-replay、session-snapshot 等）                                                                                     | 它们就是官方"测一个真实组合"的答案，自己重写等于对抗 Loader 的所有细节                                                             |
+| D2 | 用 TypeScript 实现，跑在 dsh 的 Node 运行时约定上                                                                                                                                                | 与 SDK/test-support 同语言，类型直接对上                                                                                           |
+| D3 | 每个用例必须声明"证据来源"（registry 查询 / fs diff / 代理日志 / session 事件），不接受"agent 说它做完了"                                                                                        | 官方 testing.md 的核心原则，防作弊式通过                                                                                           |
+| D4 | 版本 pin：每个 run 记录`dsh` 版本、pnpm 版本、Node 版本、插件解析到的确切版本（resolved commit 从 profile 的 pnpm-lock.yaml 读取）；报告按 (插件, dsh版本) 二元组组织                                                                               | dsh 处于 developer preview，破坏性变更是常态                                                                                       |
+| D5 | 高度关注系统兼容性                                                                                                                                                                               | 生态里 WSL/Windows 兼容是重灾区（awesome list 有专门分类）                                                                         |
+| D6 | 恶意插件假设：动态执行一律在可丢弃环境（本地先做临时 HOME + 网络阻断代理；M3 起迁移到容器/VM）                                                                                                   | 测试机上有真实凭据，这是硬约束（见 §8）                                                                                           |
+| D7 | 静态代码审计以自研 TS AST 规则为主体；依赖漏洞用`npm audit` / osv-scanner，许可证用 licensee，一般缺陷用 oxlint/eslint（仅提示）；不引入 Sonar 类通用重型 SAST，Semgrep 留待 M4 容器化阶段评估 | DSH 扩展模型是通用规则库里不存在的概念，规则必须自研；被测对象是小体量插件包，重型平台投入产出比不成立；Semgrep 原生不支持 Windows |
+| D8 | 隔离等级阶梯：L0 宿主直跑（仅限自研/可信插件 PoC）→ L1 加隔离 DSH_HOME 与端口隔离 → L2 加临时 HOME + 敏感目录挂空 + 网络阻断代理（生态陌生插件的动态执行最低线）→ L3 容器/VM（M3 起）；报告 meta 记录本次 run 的隔离等级 | PoC-001 以 L1 跑通全链路，但插件代码仍以宿主完整权限运行，仅对可信对象成立；测试机为 Administrator 账户进一步放大风险（见 §8.1） |
 
 ## 6. 报告格式（草案）
 
@@ -138,7 +145,8 @@ DeepSeek Harness（`dsh`）是 DeepSeek 官方开源的 agent harness，架构�
 
 判定规则要点：
 
-- L1/L2 任何 error → verdict = fail（装不上/加载不了没有讨论空间）。
+- L1：README 声明的**所有**安装路径均失败 → verdict = fail；仅部分路径失败 → 对应 claim 记 fail，verdict 上限 needs-human-review（PoC-001：npm 404 但 GitHub 路径可用，不因单路径判死）。
+- L2 任何 error → verdict = fail（加载不了没有讨论空间）。
 - 静态+动态任一命中高危模式（凭据外传、hook 静默放行 shell）→ verdict = fail，即使行为声明全部 pass。
 - 依赖存在高危已知漏洞（CVE）→ verdict = fail；许可证冲突 → warn；一般代码缺陷不参与判定，仅进"人工复核指路"。
 - 声明无法验证（没有可执行的对应用例）→ warn + needs-human-review，**不允许默认 pass**。
@@ -157,23 +165,36 @@ fixtures/        测试夹具插件（含故意的"坏插件"，用于自测 Aud
 
 ## 8. 风险与开放问题
 
-1. **测试 Agent 自身被恶意插件攻击**（最高优先级）。本地动态执行期凭据暴露面必须压到零：临时 HOME、网络默认阻断、敏感目录挂空。M3 起迁入容器/VM（Windows 上优先考虑 WSL2 + 网络命名空间，或 Dev Container）。
+1. **测试 Agent 自身被恶意插件攻击**（最高优先级）。本地动态执行期凭据暴露面必须压到零：临时 HOME、网络默认阻断、敏感目录挂空。M3 起迁入容器/VM（Windows 上优先考虑 WSL2 + 网络命名空间，或 Dev Container）。PoC-001 确认现状隔离仅为 D8 的 L1，且测试机为 Administrator 账户——**L2 落地前，生态陌生插件一律不进入动态执行**。
 2. **dsh 破坏性变更**：developer preview 阶段 Loader/SDK 接口会漂移。对策：版本矩阵跑在 CI 上，上游发版时 fixtures 全量回归，报告里显式标注适配的 dsh 版本区间。
 3. **声明抽取的可靠性**：README 宣传与真实能力可能严重不符（这正是要测的东西），Planner 抽取本身也可能幻觉。对策：每条 claim 必须带 source 引用；抽取与判定分离，判定只看证据。
-4. **"行为一致"判定的颗粒度**：UI 类插件（生态里最大类）难以程序化断言视觉行为。M1 先覆盖非 UI 插件（tools/hooks/skills/MCP），UI 插件降级为"加载 + 声明的注册项存在性"检查，视觉验证后续接浏览器截图比对。
-5. **与上游的关系**：长期看测试结果如果能回流 awesome list / dsh-market 需要上游配合。开放问题：报告是否携带可公开的"徽章"数据。
+4. **"行为一致"判定的颗粒度**：UI 类插件（生态里最大类）难以程序化断言视觉行为。M1 先覆盖非 UI 插件（tools/hooks/skills/MCP），UI 插件降级为"加载 + 声明的注册项存在性"检查，视觉验证后续接浏览器截图比对。浏览器阶段造会话内容用 session fixtures / llm-replay 保持无 key——PoC-001 确认无 API key 不阻塞 L1–L3 降级检查，但会话里没有 assistant 消息时单条按钮无从渲染，造数据是视觉验证的前置。
 
 ## 9. 里程碑
 
 | 里程碑      | 内容                                                                 | 验收                      |
 | ----------- | -------------------------------------------------------------------- | ------------------------- |
 | M0 调研     | 生态 + 源码调研，本方案                                              | 已完成                    |
-| M1 PoC      | 手选 1 个真实插件，手动跑通 L1→L2→L3 全链路（本地 dsh 环境已就绪） | 产出第一份 report.json/md |
-| M2 自动化   | Planner 声明抽取 + 报告渲染 + 3~5 个真实插件批量跑                   | 一条命令出报告            |
+| M1 PoC      | 手选真实插件手动跑通 L1→L3 全链路                                  | **已完成**（2026-09-01，dsh-read-aloud，见 [runs/poc-001-dsh-read-aloud/report.md](../runs/poc-001-dsh-read-aloud/report.md)） |
+| M2 自动化   | PoC 已验证的步骤脚本化：安装路径矩阵探测、`--dump-config`、boot（`--port 0`）、客户端模块完整性 diff、needs-browser 清单渲染；再批量跑 3~5 个真实插件 | 一条命令出报告            |
 | M3 安全审计 | 静态规则库 + 网络/文件证据采集 + 恶意 fixtures 自测                  | 对已知坏插件给出 fail     |
 | M4 规模化   | 容器化执行、dsh 版本矩阵、对接 awesome list 收录流程                 | CI 定时跑生态抽样         |
 
-## 10. 参考
+## 10. 实测反哺记录
+
+设计规则不凭空定，每条修订对应一次实测证据：
+
+| 来源 | 发现 | 落点 |
+|------|------|------|
+| PoC-001 | npm 安装路径 404 但插件经 GitHub 可装可跑——"L1 任何 error → fail"会误伤 | §6 判定规则细化、§2 L1 改为路径矩阵 |
+| PoC-001 | `dsh web` 不接受 `--profile` 覆盖，web 是 profile 名语义 | §4.2 Runner profile 语义约定 |
+| PoC-001 | pnpm 将 `github:` 解析为 codeload tarball，lockfile 含确切 commit | §4.2 版本 pin 落地、D4 |
+| PoC-001 | 4 个猜测的模块端点 404，真实路径从首页 HTML 提取；客户端模块可逐字节 diff | §3 原则 1 取证方式、§4.3 外部观测原语 |
+| PoC-001 | settings 命名空间无落盘痕迹（懒写入），浏览器侧证据缺失 | §4.3 needs-browser 清单、§8.4 |
+| PoC-001 | 全程以宿主完整权限 + Administrator 账户运行插件代码 | D8 隔离等级阶梯、§8.1 |
+| PoC-001 | 无 API key 不阻塞 UI 插件 L1–L3 降级检查 | §8.4 造数据前置说明，原则 3 得到验证 |
+
+## 11. 参考
 
 - 上游仓库：https://github.com/deepseek-ai/deepseek-harness （本仓库 `deepseek-harness/` 目录为本地参考快照，已 gitignore）
 - 官方测试哲学：`deepseek-harness/docs/testing.md`

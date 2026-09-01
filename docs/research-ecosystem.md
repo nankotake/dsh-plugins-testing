@@ -18,6 +18,8 @@
 - 能力形态：tools、hooks（waterfall 拦截）、skills（SKILL.md）、MCP、Web UI 扩展、LLM provider adapter、agent preset。
 - **安装 = pnpm 转发**：`dsh plugin --profile <name> add <包>`（支持 npm / git / file:），实现见 `apps/cli/src/plugin.ts`。无签名、无审核、无沙箱，安全校验仅 pnpm build-script allowlist 提示。
 - 插件可见性：`packages/host/plugin-inventory` 把 Loader 树暴露给客户端。
+- （PoC-001 实测补充）`dsh web` 等启动命令是 **profile 名语义**（`web` 即 `--profile web`），不接受 `--profile` 覆盖；自定义 profile 的插件要装进同名 profile 再启动。
+- （PoC-001 实测补充）pnpm 将 `github:owner/repo` 解析为 **codeload tarball**（不走 git clone），lockfile 记录确切 commit 与完整性摘要。
 
 ## 3. 市场格局（无官方市场，社区自治）
 
