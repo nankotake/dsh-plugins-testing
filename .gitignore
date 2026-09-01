@@ -6,8 +6,17 @@
  
 # Node / 测试产物
 .scratch/
+.deps/
 node_modules/
 dist/
 lib/
 coverage/
 *.log
+
+# 运行目录：只入库报告/结果/测试代码，不入执行环境
+runs/**/dsh-home/
+runs/**/node_modules/
+runs/**/.pipeline/
+runs/**/.pnpm-store/
+runs/**/*.tar.gz
+runs/**/install-full.log

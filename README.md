@@ -11,5 +11,11 @@ DSH 采用 "everything-is-a-plugin" 架构，插件即 npm 包，`dsh plugin add
 
 ## 状态
 
-- 调研与设计方案 v0.2 完成（见 docs/）
-- M1 PoC 首跑完成：[runs/poc-001-dsh-read-aloud/report.md](runs/poc-001-dsh-read-aloud/report.md) —— 手选真实插件跑通 L1→L3 全链路，产出第一份结构化报告（needs-human-review：npm 安装路径未发布，其余全过）
+- 调研与设计方案 v0.7 完成（见 docs/）：四阶段流水线（理解 → 用例生成 → 执行 → 收敛循环），宿主零执行插件代码（D8 不变量）
+- M1 PoC 完成：[runs/poc-001-dsh-read-aloud/report.md](runs/poc-001-dsh-read-aloud/report.md)（人工全链路基线）
+- M2 流水线首跑成功：[runs/m2-001/report.md](runs/m2-001/report.md) —— 容器化执行（linux-container 通道），一条命令出报告，loop 三轮收敛，8 pass / 1 fail（needs-human-review：npm 包未发布）
+
+```sh
+node src/cli.ts test  cases/dsh-read-aloud <runId>   # 全新 run
+node src/cli.ts loop  runs/<runDir> [attribution]    # 归因后重跑（收敛循环）
+```

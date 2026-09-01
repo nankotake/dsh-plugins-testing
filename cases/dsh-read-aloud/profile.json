@@ -1,0 +1,17 @@
+{
+  "_comment": "①理解阶段产物：插件能力画像（结合 dsh 扩展模型读代码得出，PoC-001 人工基线，M2 起由 LLM 生成后人工审校）",
+  "entryPoints": {
+    "host": "lib/index.js —— 导出 name/inject(['connection'])/apply；settingsNamespace('dsh-read-aloud') + ReadAloudSettingsSchema；connection.rpc.handle('/read-aloud', {authority:'loopback'})；systemTts 三平台分支（win32→PowerShell System.Speech，darwin→say，linux→espeak），全部 execFile 不经 shell、文本走临时文件、rate/voice 走 env",
+    "client": "lib/client.js —— window.__ModuleLoader__.load IIFE；inject ['slots','locale','sessions','connection']；注册三个 slot（conversation.chat.assistant-actions / conversation.session.header.actions / settings.plugin.item keyed 'dsh-read-aloud'）+ locale 字典 zh/en；语音控制器（epoch 防竞态、4000 字符句边界分块、localStorage 持久化）"
+  },
+  "slots": [
+    { "name": "conversation.chat.assistant-actions", "id": "read-aloud", "order": 30, "renders": "ReadAloudAction" },
+    { "name": "conversation.session.header.actions", "id": "read-aloud-all", "order": 30, "renders": "ReadAllAction" },
+    { "name": "settings.plugin.item", "id": null, "key": "dsh-read-aloud", "renders": "ReadAloudSettingsCard" }
+  ],
+  "network": { "egress": [], "note": "fetch 仅出现在注释示例；无遥测" },
+  "childProcess": { "calls": ["execFileAsync(powershell.exe)", "execFileAsync(say)", "execFileAsync(espeak)"], "shell": false },
+  "credentialsAccess": [],
+  "platformBranches": ["win32", "darwin", "linux"],
+  "riskSurface": "低：无外联、无凭据访问、无 eval；RPC loopback + 入参校验；-ExecutionPolicy Bypass（info 级）"
+}

@@ -218,6 +218,7 @@ runs/<run-id>/   每次运行的持久化产物：tests/（生成的测试代码
 | 用户决策 + Sandbox 启用 2026-09-01 | Windows Sandbox 获批启用（重启后生效）——Windows leg 主线改为 Sandbox，宿主直跑降级（软隔离清单），Windows 容器 spike 砍掉 | D9 修订、§4.2 软隔离清单、M3/M4 调整 |
 | 用户决策 2026-09-01（二次） | 宿主直跑从"降级方案"改为**禁止项**：插件代码一律不在宿主执行，无回退路径，通道不可用记 skipped | D6/D8/D9 修订、原则 4 升级为硬不变量、§4.2/§8.1 更新 |
 | 用户定义四阶段模型 2026-09-01 | 理解 → 用例生成 → 执行 → 收敛循环后出报告：测试代码升级为一等产物（Playwright + 按插件性质的单元测试），执行结果与用例迭代收敛才出报告——取代单程 Planner→Runner→Auditor | §4 重构为四阶段、新增 D10/D11、§6/§7/§9 更新 |
+| M2 首跑（m2-001） | 三轮收敛的实测知识：①容器内 pnpm ≥11.22 默认拦截构建脚本，须 pin 11.21；②npmmirror 未收录 playwright 1.49 起的 chromium-headless-shell 分卷，浏览器 pin 1.47 线；③client.js 的 style 注入晚于 domcontentloaded，断言须 networkidle+轮询；④Git Bash 会改写 `-e VAR=/path` 参数，诊断容器问题须 MSYS_NO_PATHCONV=1 | docker/Dockerfile 注释、docker/versions.json、container/runner.mjs、runs/m2-001/attribution.json |
 
 ## 11. 参考
 

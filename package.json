@@ -1,0 +1,10 @@
+{
+  "name": "dsh-plugins-testing",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek Harness（DSH）插件的自动化测试 Agent——四阶段流水线：理解 → 用例生成 → 执行 → 收敛循环",
+  "scripts": {
+    "test": "node src/cli.ts",
+    "report": "node src/cli.ts report"
+  }
+}

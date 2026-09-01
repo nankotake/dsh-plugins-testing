@@ -1,0 +1,6 @@
+{
+  "playwright": "1.47.2",
+  "_playwrightNote": "上游 apps/web 用 ^1.49（用法对齐）；1.49 起的 chromium-headless-shell 分卷 npmmirror 未收录，容器内浏览器 pin 1.47 线（build 1140）",
+  "dshCli": "@deepseek-ai/dsh",
+  "baseImage": "docker.m.daocloud.io/library/node:24-bookworm"
+}

@@ -1,0 +1,23 @@
+{
+  "iterations": 3,
+  "trace": [
+    {
+      "round": 1,
+      "attribution": "env-issue",
+      "change": "容器内 pnpm 11.25 默认拦截构建脚本导致 profile 初始化失败：Dockerfile pin pnpm@11.21.0（host 实证可用）；另修正 .deps 挂载深度与 createRequire 解析路径",
+      "evidence": "runs/m2-001/results.json install:github error 原文：dsh: git-hosted plugins build on install via their prepare script, which pnpm blocks until allowed"
+    },
+    {
+      "round": 2,
+      "attribution": "env-issue",
+      "change": "重跑仍失败：run 1 被 pnpm 11.25 拦截的半成品 profile 污染了重跑状态；手动探针（规避 Git Bash 路径改写后）在同一镜像上安装成功，插件落位干净 profile",
+      "evidence": "install-full.log：Done in 57.7s using pnpm v11.21.0，+ dsh-read-aloud github:nankotake/dsh-read-aloud"
+    },
+    {
+      "round": 3,
+      "attribution": "test-bug",
+      "change": "web:module-executes 20s 固定等待不足（client.js 的 style 注入发生在模块 loader 调用 factory 时，晚于 domcontentloaded）：改为 networkidle + 30s 轮询，并采集控制台错误与模块请求轨迹作为诊断证据",
+      "evidence": "改后该断言转 pass；8 pass / 1 fail，唯一 fail 为 npm 包未发布（插件级发现，保留）"
+    }
+  ]
+}
