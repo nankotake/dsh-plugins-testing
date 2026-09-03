@@ -10,7 +10,7 @@
 
 | 交付物 | 文档 | 是什么 | 给谁用 |
 |--------|------|--------|--------|
-| **npm 包**（引擎 + 全部 gate） | [npm-package.md](npm-package.md) | 确定性 CLI：S2/S4/S5 全自动执行，S1/S3 的 meta 由调用方提供并过 schema 校验，verdict 由规则引擎计算 | 生态维护者（awesome list 准入）、CI、插件作者；无 AI 依赖 |
+| **npm 包**（引擎 + 全部 gate） | [npm-package.md](npm-package.md) | 确定性 CLI：S2/S4/S5 全自动执行，S1/S3 的 meta 由调用方提供并过 schema 校验，verdict 由规则引擎计算 | 生态维护者（awesome list 准入）、CI、插件作者；AI 为可选外挂（OpenAI 兼容 URL/key，见其 §8） |
 | **skill**（司机手册 + AI 步骤规范） | [skill.md](skill.md) | SKILL.md + meta schema + 范例，让 dsh/兼容 harness 里的 agent 驱动 npm 包完成全流程，agent 承担 S1/S3/S6 | 装了 dsh 的普通用户；一句话全自动 |
 
 分工铁律（两个形态共用）：**LLM 产 meta 与归因（S1/S3/S6），确定性工具产事实（S2/S4/S5），规则引擎产判定；LLM 永不直接产生 pass/fail**。gate 全部在 npm 包的代码里，skill 只是驱动者。
