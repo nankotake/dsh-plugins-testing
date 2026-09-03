@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "profile.meta — S1 理解产物（AI 产、代码验）",
+  "type": "object",
+  "required": ["plugin", "entry", "capabilities", "surfaces", "claims", "platformBranches"],
+  "additionalProperties": false,
+  "properties": {
+    "plugin": { "type": "string", "minLength": 1 },
+    "version": { "type": "string" },
+    "notes": { "type": "string" },
+    "entry": {
+      "type": "object",
+      "required": ["host"],
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string", "minLength": 1 },
+        "client": { "type": "string" }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "required": ["tools", "hooks", "skills", "mcp", "ui", "rpc"],
+      "additionalProperties": false,
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "schema": {}
+            }
+          }
+        },
+        "hooks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["event"],
+            "additionalProperties": false,
+            "properties": {
+              "event": { "type": "string", "minLength": 1 },
+              "target": { "type": "string" }
+            }
+          }
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "path": { "type": "string" }
+            }
+          }
+        },
+        "mcp": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["server"],
+            "additionalProperties": false,
+            "properties": { "server": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "ui": {
+          "type": "object",
+          "required": ["slots"],
+          "additionalProperties": false,
+          "properties": {
+            "slots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "id": { "type": ["string", "null"] },
+                  "key": { "type": ["string", "null"] },
+                  "order": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "rpc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "endpoints"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "endpoints": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "authority": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "surfaces": {
+      "type": "object",
+      "required": ["network", "childProcess", "fs", "credentials"],
+      "additionalProperties": false,
+      "properties": {
+        "network": { "$ref": "#/definitions/stringArray" },
+        "childProcess": { "$ref": "#/definitions/stringArray" },
+        "fs": { "$ref": "#/definitions/stringArray" },
+        "credentials": { "$ref": "#/definitions/stringArray" }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^c[0-9]+$" },
+          "text": { "type": "string", "minLength": 1 },
+          "source": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "platformBranches": { "$ref": "#/definitions/stringArray" }
+  },
+  "definitions": {
+    "stringArray": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "testcases.meta — S3 用例生成产物（AI 产、代码验）",
+  "type": "object",
+  "required": ["install", "web", "unit", "env"],
+  "additionalProperties": false,
+  "properties": {
+    "install": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "channel", "expect", "oracleSource"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+[0-9]+$" },
+          "channel": { "enum": ["npm", "git", "file"] },
+          "expect": { "enum": ["pass", "fail"] },
+          "claimId": { "type": "string" },
+          "oracleSource": { "type": "string", "minLength": 1 },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "web": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "target", "oracleSource"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+[0-9]+$" },
+          "kind": { "enum": ["slot-render", "interaction", "rpc", "byte-identity"] },
+          "target": { "type": "object" },
+          "steps": { "type": "array" },
+          "assert": { "type": "object" },
+          "claimId": { "type": "string" },
+          "oracleSource": { "type": "string", "minLength": 1 },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "unit": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "target", "oracleSource"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+[0-9]+$" },
+          "kind": { "enum": ["tool-call", "hook-trigger", "pure-function", "schema-boundary"] },
+          "target": { "type": "string", "minLength": 1 },
+          "input": {},
+          "expect": {},
+          "claimId": { "type": "string" },
+          "oracleSource": { "type": "string", "minLength": 1 },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "env": {
+      "type": "object",
+      "required": ["needsBrowser", "osMatrix"],
+      "additionalProperties": false,
+      "properties": {
+        "needsBrowser": { "type": "boolean" },
+        "osMatrix": {
+          "type": "array",
+          "items": { "enum": ["linux", "windows", "darwin"] },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}

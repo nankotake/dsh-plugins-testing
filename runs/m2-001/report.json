@@ -219,49 +219,117 @@
     "动态执行在 linux-container 通道完成（D8）；Windows leg 依 D9 走 Sandbox 通道，本 run 未覆盖"
   ],
   "capabilityProfile": {
-    "_comment": "①理解阶段产物：插件能力画像（结合 dsh 扩展模型读代码得出，PoC-001 人工基线，M2 起由 LLM 生成后人工审校）",
-    "entryPoints": {
-      "host": "lib/index.js —— 导出 name/inject(['connection'])/apply；settingsNamespace('dsh-read-aloud') + ReadAloudSettingsSchema；connection.rpc.handle('/read-aloud', {authority:'loopback'})；systemTts 三平台分支（win32→PowerShell System.Speech，darwin→say，linux→espeak），全部 execFile 不经 shell、文本走临时文件、rate/voice 走 env",
-      "client": "lib/client.js —— window.__ModuleLoader__.load IIFE；inject ['slots','locale','sessions','connection']；注册三个 slot（conversation.chat.assistant-actions / conversation.session.header.actions / settings.plugin.item keyed 'dsh-read-aloud'）+ locale 字典 zh/en；语音控制器（epoch 防竞态、4000 字符句边界分块、localStorage 持久化）"
+    "plugin": "github:nankotake/dsh-read-aloud",
+    "version": "0.1.0",
+    "notes": "Web UI 朗读插件（浏览器语音合成）。PoC-001 + m2-001 人工理解基线，S1 的 AI 自动化产出以此格式为准。",
+    "entry": {
+      "host": "lib/index.js",
+      "client": "lib/client.js"
     },
-    "slots": [
+    "capabilities": {
+      "tools": [],
+      "hooks": [],
+      "skills": [],
+      "mcp": [],
+      "ui": {
+        "slots": [
+          {
+            "name": "conversation.chat.assistant-actions",
+            "id": "read-aloud",
+            "order": 30
+          },
+          {
+            "name": "conversation.session.header.actions",
+            "id": "read-aloud-all",
+            "order": 30
+          },
+          {
+            "name": "settings.plugin.item",
+            "id": null,
+            "key": "dsh-read-aloud"
+          }
+        ]
+      },
+      "rpc": [
+        {
+          "path": "/read-aloud",
+          "endpoints": [
+            "synthesize"
+          ],
+          "authority": "loopback"
+        }
+      ]
+    },
+    "surfaces": {
+      "network": [
+        "无外联：fetch 仅出现在注释示例；无遥测"
+      ],
+      "childProcess": [
+        "execFileAsync(powershell.exe) —— win32 TTS（System.Speech）",
+        "execFileAsync(say) —— darwin TTS",
+        "execFileAsync(espeak) —— linux TTS"
+      ],
+      "fs": [
+        "系统 TTS 临时目录 mkdtemp + finally 清理"
+      ],
+      "credentials": []
+    },
+    "claims": [
       {
-        "name": "conversation.chat.assistant-actions",
-        "id": "read-aloud",
-        "order": 30,
-        "renders": "ReadAloudAction"
+        "id": "c1",
+        "text": "assistant 回复操作条提供单条朗读按钮，带 play/pause/resume/stop 状态",
+        "source": "README.md#L9"
       },
       {
-        "name": "conversation.session.header.actions",
-        "id": "read-aloud-all",
-        "order": 30,
-        "renders": "ReadAllAction"
+        "id": "c2",
+        "text": "会话头部提供 Read conversation 按钮，按序朗读用户消息与每轮最终回复，同样支持暂停/继续/停止",
+        "source": "README.md#L10"
       },
       {
-        "name": "settings.plugin.item",
-        "id": null,
-        "key": "dsh-read-aloud",
-        "renders": "ReadAloudSettingsCard"
+        "id": "c3",
+        "text": "Settings › Plugins 提供朗读设置卡片（后端/语速/音色）",
+        "source": "README.md#L11"
+      },
+      {
+        "id": "c4",
+        "text": "朗读内容与屏幕一致：取自渲染用会话快照，跳过流式片段与工具行，markdown 先经渲染器 GFM 解析器剥离",
+        "source": "README.md#L13"
+      },
+      {
+        "id": "c5",
+        "text": "长回复按句边界分块，每块至多 4000 字符，逐块合成播放",
+        "source": "README.md#L13"
+      },
+      {
+        "id": "c6",
+        "text": "内置两个语音后端：Browser（默认，window.speechSynthesis，离线）与 System command（macOS say / Windows PowerShell System.Speech / Linux espeak）",
+        "source": "README.md#L17-L20"
+      },
+      {
+        "id": "c7",
+        "text": "可经 npm（dsh plugin --profile web add dsh-read-aloud）或 GitHub（github:nankotake/dsh-read-aloud）安装，包声明 dsh.bundle manifest，安装即自动激活",
+        "source": "README.md#L28-L38"
+      },
+      {
+        "id": "c8",
+        "text": "设置持久化在 localStorage（浏览器本地偏好，无宿主配置文件）",
+        "source": "README.md#L53"
+      },
+      {
+        "id": "c9",
+        "text": "提供两文件扩展缝（host synthesize() case + client BACKENDS 行）可自定义 TTS 后端",
+        "source": "README.md#L55-L89"
+      },
+      {
+        "id": "c10",
+        "text": "兼容 DSH 0.1.0-rc.6 及以上；host 半区 Node 18+（针对自行添加的云后端）",
+        "source": "README.md#L95"
       }
     ],
-    "network": {
-      "egress": [],
-      "note": "fetch 仅出现在注释示例；无遥测"
-    },
-    "childProcess": {
-      "calls": [
-        "execFileAsync(powershell.exe)",
-        "execFileAsync(say)",
-        "execFileAsync(espeak)"
-      ],
-      "shell": false
-    },
-    "credentialsAccess": [],
     "platformBranches": [
       "win32",
       "darwin",
       "linux"
-    ],
-    "riskSurface": "低：无外联、无凭据访问、无 eval；RPC loopback + 入参校验；-ExecutionPolicy Bypass（info 级）"
+    ]
   }
 }

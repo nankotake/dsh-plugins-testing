@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { renderReport } from "./render.ts";
+import { printGateResult, snapshotMeta, validateCase } from "./validate.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const IMAGE = "dsh-test-env:latest";
@@ -76,6 +77,11 @@ function cmdTest(caseDir: string, runId?: string): number {
   mkdirSync(runDir, { recursive: true });
   writeFileSync(join(runDir, "case.snapshot.json"), JSON.stringify(readJson(join(caseDir, "case.json")), null, 2));
 
+  // gate：S1/S3 meta 未过校验，流水线不启动（§4.7）
+  const gate = snapshotMeta(caseDir, runDir);
+  printGateResult(caseDir, gate);
+  if (!gate.ok) return 2;
+
   ensureDeps();
   ensureImage();
   const code = runContainer(runDir, c);
@@ -84,6 +90,14 @@ function cmdTest(caseDir: string, runId?: string): number {
 }
 
 function cmdLoop(runDir: string, attribution?: string): number {
+  const metaDir = join(runDir, "meta");
+  if (existsSync(join(metaDir, "profile.meta.json"))) {
+    const gate = validateCase(metaDir);
+    printGateResult(metaDir, gate);
+    if (!gate.ok) return 2;
+  } else {
+    console.warn("[gate] run 目录无 meta 快照（旧格式 run），跳过 gate");
+  }
   const c = readJson(join(runDir, "case.snapshot.json"));
   if (attribution) {
     if (!existsSync(join(runDir, "loops"))) mkdirSync(join(runDir, "loops"));
@@ -107,7 +121,11 @@ const [, , cmd, a, b] = process.argv;
 if (cmd === "test") process.exit(cmdTest(resolve(a), b));
 else if (cmd === "loop") process.exit(cmdLoop(resolve(a), b));
 else if (cmd === "report") process.exit(cmdReport(resolve(a), b));
-else {
-  console.error("用法：node src/cli.ts test|loop|report <路径> [参数]");
+else if (cmd === "validate") {
+  const r = validateCase(resolve(a));
+  printGateResult(resolve(a), r);
+  process.exit(r.ok ? 0 : 1);
+} else {
+  console.error("用法：node src/cli.ts test|loop|report|validate <路径> [参数]");
   process.exit(2);
 }

@@ -8,10 +8,9 @@ const STATUS_ORDER: Status[] = ["pass", "fail", "warn", "error", "skipped"];
 
 export function renderReport(caseDir: string, runDir: string, attributionPath?: string): void {
   const c = JSON.parse(readFileSync(join(caseDir, "case.json"), "utf8"));
-  const claims = JSON.parse(readFileSync(join(caseDir, "claims.json"), "utf8"));
-  const profile = existsSync(join(caseDir, "profile.json"))
-    ? JSON.parse(readFileSync(join(caseDir, "profile.json"), "utf8"))
-    : null;
+  const profilePath = join(caseDir, "profile.meta.json");
+  const profile = existsSync(profilePath) ? JSON.parse(readFileSync(profilePath, "utf8")) : null;
+  const claims = profile?.claims ?? [];
   const results = JSON.parse(readFileSync(join(runDir, "results.json"), "utf8"));
 
   let attribution = null;
