@@ -11,7 +11,16 @@ export function renderReport(caseDir: string, runDir: string, attributionPath?: 
   const profilePath = join(caseDir, "profile.meta.json");
   const profile = existsSync(profilePath) ? JSON.parse(readFileSync(profilePath, "utf8")) : null;
   const claims = profile?.claims ?? [];
-  const results = JSON.parse(readFileSync(join(runDir, "results.json"), "utf8"));
+  const s5 = JSON.parse(readFileSync(join(runDir, "results.json"), "utf8"));
+  const s2Path = join(runDir, "s2.results.json");
+  const s2 = existsSync(s2Path) ? JSON.parse(readFileSync(s2Path, "utf8")) : null;
+  const results = { ...s5, results: [...(s2?.results ?? []), ...s5.results] };
+  const runStatePath = join(runDir, "run.json");
+  const pipeline = existsSync(runStatePath)
+    ? Object.entries(JSON.parse(readFileSync(runStatePath, "utf8")).steps).map(([step, s]: [string, any]) => ({
+        step, status: s.status, artifact: s.artifact ?? null, ...(s.note ? { note: s.note } : {}),
+      }))
+    : [];
 
   let attribution = null;
   const attrFile = attributionPath ?? (existsSync(join(runDir, "attribution.json")) ? join(runDir, "attribution.json") : null);
@@ -50,6 +59,7 @@ export function renderReport(caseDir: string, runDir: string, attributionPath?: 
       timestamp: results.meta.finishedAt,
       agentVersion: c.agentVersion ?? "m2-pipeline",
     },
+    pipeline,
     claims,
     results: results.results,
     testSuites: [

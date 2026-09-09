@@ -1,0 +1,123 @@
+{
+  "meta": {
+    "plugin": "github:nankotake/dsh-read-aloud",
+    "pluginName": "dsh-read-aloud",
+    "channel": "linux-container",
+    "stage": "S5",
+    "dshVersion": "0.1.1-rc.2",
+    "node": "v24.20.0",
+    "startedAt": "2026-09-09T09:26:55.178Z",
+    "finishedAt": "2026-09-09T09:31:36.574Z"
+  },
+  "results": [
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:npm-registry",
+      "status": "fail",
+      "evidence": [
+        {
+          "type": "registry-query",
+          "detail": "npm view E404：npm error code E404"
+        }
+      ],
+      "notes": "README 首选安装路径不可用：包未发布到 npm。修复指路：npm publish 或修改 README 安装章节。"
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:github",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "Progress: resolved 1, reused 0, downloaded 1, added 1, done | Done in 3m 32.6s using pnpm v11.21.0"
+        }
+      ]
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:bundle-reconciled",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "fs-diff",
+          "detail": "dsh.profile.bundles = [\"@deepseek-ai/dsh-base\",\"@deepseek-ai/dsh-web-app\",\"dsh-read-aloud\"]"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "load:composition",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "组合树含 '# == dsh-read-aloud' 层"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "boot:web",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "dsh web 启动于 127.0.0.1:39953，零报错"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "boot:http-root",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "GET / → 200，14892 bytes"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "load:client-module-referenced",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "首页 HTML 引用 /plugins/dsh-read-aloud/client.js?rev=9ed4f974d01b"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c1",
+      "name": "web:module-executes",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "Chromium 观测到 style[data-plugin-css=\"dsh-read-aloud\"]——client.js 的 apply() 已在浏览器执行（slot 注册同体执行）"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c1",
+      "name": "web:client-byte-identity",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "GET /plugins/dsh-read-aloud/client.js?rev=9ed4f974d01b → 200 text/javascript; charset=utf-8；与安装包 lib/client.js（36694B）逐字节一致"
+        }
+      ]
+    }
+  ]
+}

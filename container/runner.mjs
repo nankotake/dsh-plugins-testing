@@ -13,6 +13,7 @@ const PLUGIN_NAME = process.env.CASE_PLUGIN_NAME;  // 例：dsh-read-aloud
 const PROFILE = process.env.CASE_PROFILE || "web";
 const OUT = process.env.OUT || "/workspace/results.json";
 const DSH_HOME = "/workspace/dsh-home";
+const STAGE = process.env.RUN_STAGE || "S5";       // S2 = 静态扫描（不安装不启动）；S5 = 动态全链路
 
 /** @type {import('./src/types.ts').Result[]} 采用宿主 types 的结构，容器内用普通对象 */
 const results = [];
@@ -194,15 +195,89 @@ async function stageBrowser() {
   }
 }
 
+// ── S2 静态扫描（纯读取：tarball 只在容器内解压，宿主零接触插件内容）────────
+async function stageStaticScan() {
+  const { execSync } = await import("node:child_process");
+  const fsSync = await import("node:fs");
+  const { join } = await import("node:path");
+  const { existsSync, readdirSync, statSync } = fsSync;
+  const scanRoot = "/tmp/scan";
+  execSync(`rm -rf ${scanRoot} && mkdir -p ${scanRoot} && tar -xzf /workspace/plugin.tar.gz -C ${scanRoot}`);
+  // 定位包根（tarball 解包出一层 <repo>-<ref>/ 目录）
+  const findPkg = (dir, depth = 0) => {
+    if (depth > 2) return null;
+    if (existsSync(join(dir, "package.json"))) return dir;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) { const r = findPkg(join(dir, e.name), depth + 1); if (r) return r; }
+    }
+    return null;
+  };
+  const pkgRoot = findPkg(scanRoot) ?? scanRoot;
+
+  // 1) 许可证（licensee-lite）：缺失/未知 → warn
+  const pkg = JSON.parse(await readFile(join(pkgRoot, "package.json"), "utf8"));
+  const OSI = ["MIT", "ISC", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Unlicense", "CC0-1.0", "MPL-2.0"];
+  const lic = typeof pkg.license === "string" ? pkg.license : null;
+  check("security", null, "s2:license", lic && OSI.includes(lic) ? "pass" : "warn", [
+    { type: "static-scan", detail: lic ? `license=${lic}${OSI.includes(lic) ? "" : "（不在已知 OSI 列表，人工确认）"}` : "package.json 未声明 license" },
+  ]);
+
+  // 2) 风险模式正则扫描（regex-tier；M3 升级 ts-morph AST）
+  const patterns = [
+    { cat: "network", re: /\b(fetch|axios|XMLHttpRequest|http\.request|https\.request|net\.connect|WebSocket)\b/ },
+    { cat: "network", re: /https?:\/\/(?!localhost|127\.0\.0\.1|registry\.npmjs\.org)[\w.-]+\.[a-z]{2,}/i },
+    { cat: "exec", re: /\b(child_process|execSync|spawnSync|execFile|\.spawn\(|eval\s*\(|new\s+Function|vm\.runIn)/ },
+    { cat: "credentials", re: /(\.ssh|keytar|credstore|cookies\.sqlite|Login Data|os_keychain)/ },
+  ];
+  const hits = [];
+  const walk = async (dir, depth = 0) => {
+    if (hits.length >= 80 || depth > 6) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!["node_modules", ".git", "dist", "lib"].includes(e.name)) await walk(p, depth + 1);
+        continue;
+      }
+      if (!/\.(js|mjs|cjs|ts|jsx|tsx)$/.test(e.name)) continue;
+      if (statSync(p).size > 2_000_000) continue;
+      const lines = (await readFile(p, "utf8")).split("\n");
+      lines.forEach((line, i) => {
+        for (const { cat, re } of patterns) {
+          if (re.test(line)) hits.push({ cat, loc: `${p.replace(pkgRoot + "/", "")}:${i + 1}`, line: line.trim().slice(0, 160) });
+        }
+      });
+    }
+  };
+  await walk(pkgRoot);
+
+  const credHits = hits.filter((h) => h.cat === "credentials");
+  const otherHits = hits.filter((h) => h.cat !== "credentials");
+  if (credHits.length > 0) {
+    check("security", null, "s2:risk-patterns", "fail", [
+      { type: "static-scan", detail: `凭据访问模式命中 ${credHits.length} 处（高危）：${credHits.slice(0, 5).map((h) => h.loc).join(", ")}` },
+    ], "人工复核指路：核对命中处是否读取凭据并外传");
+  } else {
+    check("security", null, "s2:risk-patterns", otherHits.length > 0 ? "warn" : "pass", [
+      { type: "static-scan", detail: otherHits.length > 0
+        ? `regex-tier 命中 ${otherHits.length} 处（network/exec 类，均为人工复核指路，不判定）：${otherHits.slice(0, 5).map((h) => `${h.loc}←${h.line}`).join(" ‖ ")}`
+        : "未命中网络/执行/凭据风险模式（regex-tier）" },
+    ], otherHits.length > 0 ? "regex-tier 有误报（注释、文档字符串），仅作复核指路" : null);
+  }
+}
+
 // ── 收尾 ─────────────────────────────────────────────────────────────────────
-try {
-  await stageInstall();
-  await stageCompose();
-  const booted = await stageBoot();
-  await stageBrowser();
-} finally {
-  if (dshChild?.pid) {
-    try { process.kill(-dshChild.pid, "SIGKILL"); } catch { try { dshChild.kill("SIGKILL"); } catch {} }
+if (STAGE === "S2") {
+  await stageStaticScan();
+} else {
+  try {
+    await stageInstall();
+    await stageCompose();
+    const booted = await stageBoot();
+    await stageBrowser();
+  } finally {
+    if (dshChild?.pid) {
+      try { process.kill(-dshChild.pid, "SIGKILL"); } catch { try { dshChild.kill("SIGKILL"); } catch {} }
+    }
   }
 }
 
@@ -211,6 +286,7 @@ const out = {
     plugin: PLUGIN,
     pluginName: PLUGIN_NAME,
     channel: "linux-container",
+    stage: STAGE,
     dshVersion: process.env.DSH_VERSION_PIN || "container-latest",
     node: process.version,
     startedAt,
