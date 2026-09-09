@@ -1,0 +1,413 @@
+{
+  "meta": {
+    "plugin": "github:nankotake/dsh-read-aloud",
+    "pluginName": "dsh-read-aloud",
+    "resolvedVersion": "0.1.0 (commit eba9e3f84c7c3863e09178a4ec7625a186ac4463)",
+    "dshVersion": "0.1.1-rc.2",
+    "platform": "linux-x64 (docker) / win32-x64 (orchestrator)",
+    "node": "v24.20.0",
+    "channel": "linux-container",
+    "timestamp": "2026-09-09T09:59:43.068Z",
+    "agentVersion": "m2-pipeline-0.1.0"
+  },
+  "pipeline": [
+    {
+      "step": "S1",
+      "status": "done",
+      "artifact": "meta/profile.meta.json"
+    },
+    {
+      "step": "S2",
+      "status": "done",
+      "artifact": "s2.results.json"
+    },
+    {
+      "step": "S3",
+      "status": "done",
+      "artifact": "meta/testcases.meta.json"
+    },
+    {
+      "step": "S4",
+      "status": "done",
+      "artifact": "env.json"
+    },
+    {
+      "step": "S5",
+      "status": "done",
+      "artifact": "results.json"
+    },
+    {
+      "step": "S6",
+      "status": "done",
+      "artifact": "report.md"
+    }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "text": "assistant 回复操作条提供单条朗读按钮，带 play/pause/resume/stop 状态",
+      "source": "README.md#L9"
+    },
+    {
+      "id": "c2",
+      "text": "会话头部提供 Read conversation 按钮，按序朗读用户消息与每轮最终回复，同样支持暂停/继续/停止",
+      "source": "README.md#L10"
+    },
+    {
+      "id": "c3",
+      "text": "Settings › Plugins 提供朗读设置卡片（后端/语速/音色）",
+      "source": "README.md#L11"
+    },
+    {
+      "id": "c4",
+      "text": "朗读内容与屏幕一致：取自渲染用会话快照，跳过流式片段与工具行，markdown 先经渲染器 GFM 解析器剥离",
+      "source": "README.md#L13"
+    },
+    {
+      "id": "c5",
+      "text": "长回复按句边界分块，每块至多 4000 字符，逐块合成播放",
+      "source": "README.md#L13"
+    },
+    {
+      "id": "c6",
+      "text": "内置两个语音后端：Browser（默认，window.speechSynthesis，离线）与 System command（macOS say / Windows PowerShell System.Speech / Linux espeak）",
+      "source": "README.md#L17-L20"
+    },
+    {
+      "id": "c7",
+      "text": "可经 npm（dsh plugin --profile web add dsh-read-aloud）或 GitHub（github:nankotake/dsh-read-aloud）安装，包声明 dsh.bundle manifest，安装即自动激活",
+      "source": "README.md#L28-L38"
+    },
+    {
+      "id": "c8",
+      "text": "设置持久化在 localStorage（浏览器本地偏好，无宿主配置文件）",
+      "source": "README.md#L53"
+    },
+    {
+      "id": "c9",
+      "text": "提供两文件扩展缝（host synthesize() case + client BACKENDS 行）可自定义 TTS 后端",
+      "source": "README.md#L55-L89"
+    },
+    {
+      "id": "c10",
+      "text": "兼容 DSH 0.1.0-rc.6 及以上；host 半区 Node 18+（针对自行添加的云后端）",
+      "source": "README.md#L95"
+    }
+  ],
+  "results": [
+    {
+      "layer": "security",
+      "claimId": null,
+      "name": "s2:license",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "static-scan",
+          "detail": "license=MIT"
+        }
+      ]
+    },
+    {
+      "layer": "security",
+      "claimId": null,
+      "name": "s2:risk-patterns",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "static-scan",
+          "detail": "未命中网络/执行/凭据风险模式（regex-tier）"
+        }
+      ],
+      "notes": null
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:npm",
+      "status": "warn",
+      "evidence": [
+        {
+          "type": "registry-query",
+          "detail": "预期失败兑现：npm error code E404"
+        }
+      ],
+      "notes": "README 声明 npm 是首选路径；包未发布（registry 404）→ 期望安装失败，构成 claim 级 fail 而非整体 fail（§6 L1 规则）"
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:git",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "Progress: resolved 1, reused 0, downloaded 1, added 1, done | Done in 4.4s using pnpm v11.21.0"
+        }
+      ]
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:bundle-reconciled",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "fs-diff",
+          "detail": "dsh.profile.bundles = [\"@deepseek-ai/dsh-base\",\"@deepseek-ai/dsh-web-app\",\"dsh-read-aloud\"]"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "load:composition",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "组合树含 '# == dsh-read-aloud' 层"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "boot:web",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "dsh web 启动于 127.0.0.1:34277，零报错"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "boot:http-root",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "GET / → 200，14892 bytes"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c1",
+      "name": "web:w1",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "Chromium 观测到标记 style[data-plugin-css=\"dsh-read-aloud\"] —— 客户端模块已在浏览器执行"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c3",
+      "name": "web:w2",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "标记 data-read-aloud-card 需要视图 \"settings\"，视图导航未支持——列入 needs-browser 清单"
+        }
+      ],
+      "notes": "人工复核指路：浏览器内打开对应视图核对标记渲染"
+    },
+    {
+      "layer": "behavior",
+      "claimId": null,
+      "name": "web:w3",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "GET /plugins/dsh-read-aloud/client.js?rev=9ed4f974d01b → 200 text/javascript; charset=utf-8；与安装包 client.js（36694B）逐字节一致"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c6",
+      "name": "web:w4",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "RPC 调用需要浏览器内连接上下文（trust fence），模板未支持——列入 needs-browser 清单"
+        }
+      ],
+      "notes": "人工复核指路：浏览器会话内实际调用后核对返回"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c5",
+      "name": "unit:u1",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "client 侧模块（lib/client.js）是浏览器 IIFE（window.__ModuleLoader__.load），无 Node 导出面——列入 needs-browser 清单"
+        }
+      ],
+      "notes": "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c3",
+      "name": "unit:u2",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "模块可导入但未导出 ReadAloudSettingsSchema——可测性发现：内部逻辑未导出"
+        }
+      ],
+      "notes": "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测"
+    }
+  ],
+  "testSuites": [
+    {
+      "kind": "engine-runner",
+      "path": "container/runner.mjs",
+      "passed": 9,
+      "failed": 0
+    }
+  ],
+  "loop": {
+    "iterations": 0,
+    "trace": []
+  },
+  "summary": {
+    "pass": 9,
+    "fail": 0,
+    "warn": 1,
+    "error": 0,
+    "skipped": 4
+  },
+  "verdict": "needs-human-review",
+  "verdictReason": "存在 claim 级失败或待浏览器验证项（verdict 上限规则，§6 L1）",
+  "limitations": [
+    "会话内无 assistant 消息时单条朗读按钮不渲染（无 API key），按钮级交互断言依赖 fixtures 造数据，本 run 未覆盖",
+    "system 后端的 PowerShell TTS 分支属 Windows 语义，本 run 在 linux-container 通道不覆盖（D9：Sandbox 通道）",
+    "动态执行在 linux-container 通道完成（D8）；Windows leg 依 D9 走 Sandbox 通道，本 run 未覆盖"
+  ],
+  "capabilityProfile": {
+    "plugin": "github:nankotake/dsh-read-aloud",
+    "version": "0.1.0",
+    "notes": "Web UI 朗读插件（浏览器语音合成）。PoC-001 + m2-001 人工理解基线，S1 的 AI 自动化产出以此格式为准。",
+    "entry": {
+      "host": "lib/index.js",
+      "client": "lib/client.js"
+    },
+    "capabilities": {
+      "tools": [],
+      "hooks": [],
+      "skills": [],
+      "mcp": [],
+      "ui": {
+        "slots": [
+          {
+            "name": "conversation.chat.assistant-actions",
+            "id": "read-aloud",
+            "order": 30
+          },
+          {
+            "name": "conversation.session.header.actions",
+            "id": "read-aloud-all",
+            "order": 30
+          },
+          {
+            "name": "settings.plugin.item",
+            "id": null,
+            "key": "dsh-read-aloud"
+          }
+        ]
+      },
+      "rpc": [
+        {
+          "path": "/read-aloud",
+          "endpoints": [
+            "synthesize"
+          ],
+          "authority": "loopback"
+        }
+      ]
+    },
+    "surfaces": {
+      "network": [
+        "无外联：fetch 仅出现在注释示例；无遥测"
+      ],
+      "childProcess": [
+        "execFileAsync(powershell.exe) —— win32 TTS（System.Speech）",
+        "execFileAsync(say) —— darwin TTS",
+        "execFileAsync(espeak) —— linux TTS"
+      ],
+      "fs": [
+        "系统 TTS 临时目录 mkdtemp + finally 清理"
+      ],
+      "credentials": []
+    },
+    "claims": [
+      {
+        "id": "c1",
+        "text": "assistant 回复操作条提供单条朗读按钮，带 play/pause/resume/stop 状态",
+        "source": "README.md#L9"
+      },
+      {
+        "id": "c2",
+        "text": "会话头部提供 Read conversation 按钮，按序朗读用户消息与每轮最终回复，同样支持暂停/继续/停止",
+        "source": "README.md#L10"
+      },
+      {
+        "id": "c3",
+        "text": "Settings › Plugins 提供朗读设置卡片（后端/语速/音色）",
+        "source": "README.md#L11"
+      },
+      {
+        "id": "c4",
+        "text": "朗读内容与屏幕一致：取自渲染用会话快照，跳过流式片段与工具行，markdown 先经渲染器 GFM 解析器剥离",
+        "source": "README.md#L13"
+      },
+      {
+        "id": "c5",
+        "text": "长回复按句边界分块，每块至多 4000 字符，逐块合成播放",
+        "source": "README.md#L13"
+      },
+      {
+        "id": "c6",
+        "text": "内置两个语音后端：Browser（默认，window.speechSynthesis，离线）与 System command（macOS say / Windows PowerShell System.Speech / Linux espeak）",
+        "source": "README.md#L17-L20"
+      },
+      {
+        "id": "c7",
+        "text": "可经 npm（dsh plugin --profile web add dsh-read-aloud）或 GitHub（github:nankotake/dsh-read-aloud）安装，包声明 dsh.bundle manifest，安装即自动激活",
+        "source": "README.md#L28-L38"
+      },
+      {
+        "id": "c8",
+        "text": "设置持久化在 localStorage（浏览器本地偏好，无宿主配置文件）",
+        "source": "README.md#L53"
+      },
+      {
+        "id": "c9",
+        "text": "提供两文件扩展缝（host synthesize() case + client BACKENDS 行）可自定义 TTS 后端",
+        "source": "README.md#L55-L89"
+      },
+      {
+        "id": "c10",
+        "text": "兼容 DSH 0.1.0-rc.6 及以上；host 半区 Node 18+（针对自行添加的云后端）",
+        "source": "README.md#L95"
+      }
+    ],
+    "platformBranches": [
+      "win32",
+      "darwin",
+      "linux"
+    ]
+  }
+}

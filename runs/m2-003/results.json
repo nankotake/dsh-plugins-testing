@@ -1,0 +1,163 @@
+{
+  "meta": {
+    "plugin": "github:nankotake/dsh-read-aloud",
+    "pluginName": "dsh-read-aloud",
+    "channel": "linux-container",
+    "stage": "S5",
+    "dshVersion": "0.1.1-rc.2",
+    "node": "v24.20.0",
+    "startedAt": "2026-09-09T09:57:48.020Z",
+    "finishedAt": "2026-09-09T09:59:43.068Z"
+  },
+  "results": [
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:npm",
+      "status": "warn",
+      "evidence": [
+        {
+          "type": "registry-query",
+          "detail": "预期失败兑现：npm error code E404"
+        }
+      ],
+      "notes": "README 声明 npm 是首选路径；包未发布（registry 404）→ 期望安装失败，构成 claim 级 fail 而非整体 fail（§6 L1 规则）"
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:git",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "Progress: resolved 1, reused 0, downloaded 1, added 1, done | Done in 4.4s using pnpm v11.21.0"
+        }
+      ]
+    },
+    {
+      "layer": "install",
+      "claimId": "c7",
+      "name": "install:bundle-reconciled",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "fs-diff",
+          "detail": "dsh.profile.bundles = [\"@deepseek-ai/dsh-base\",\"@deepseek-ai/dsh-web-app\",\"dsh-read-aloud\"]"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "load:composition",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "组合树含 '# == dsh-read-aloud' 层"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "boot:web",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "dsh web 启动于 127.0.0.1:34277，零报错"
+        }
+      ]
+    },
+    {
+      "layer": "load",
+      "claimId": null,
+      "name": "boot:http-root",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "GET / → 200，14892 bytes"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c1",
+      "name": "web:w1",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "Chromium 观测到标记 style[data-plugin-css=\"dsh-read-aloud\"] —— 客户端模块已在浏览器执行"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c3",
+      "name": "web:w2",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "标记 data-read-aloud-card 需要视图 \"settings\"，视图导航未支持——列入 needs-browser 清单"
+        }
+      ],
+      "notes": "人工复核指路：浏览器内打开对应视图核对标记渲染"
+    },
+    {
+      "layer": "behavior",
+      "claimId": null,
+      "name": "web:w3",
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "GET /plugins/dsh-read-aloud/client.js?rev=9ed4f974d01b → 200 text/javascript; charset=utf-8；与安装包 client.js（36694B）逐字节一致"
+        }
+      ]
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c6",
+      "name": "web:w4",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "net-log",
+          "detail": "RPC 调用需要浏览器内连接上下文（trust fence），模板未支持——列入 needs-browser 清单"
+        }
+      ],
+      "notes": "人工复核指路：浏览器会话内实际调用后核对返回"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c5",
+      "name": "unit:u1",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "client 侧模块（lib/client.js）是浏览器 IIFE（window.__ModuleLoader__.load），无 Node 导出面——列入 needs-browser 清单"
+        }
+      ],
+      "notes": "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块"
+    },
+    {
+      "layer": "behavior",
+      "claimId": "c3",
+      "name": "unit:u2",
+      "status": "skipped",
+      "evidence": [
+        {
+          "type": "stderr",
+          "detail": "模块可导入但未导出 ReadAloudSettingsSchema——可测性发现：内部逻辑未导出"
+        }
+      ],
+      "notes": "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "install": [
+    {
+      "id": "i1",
+      "channel": "npm",
+      "expect": "fail",
+      "claimId": "c7",
+      "oracleSource": "README.md#L28-L30",
+      "notes": "README 声明 npm 是首选路径；包未发布（registry 404）→ 期望安装失败，构成 claim 级 fail 而非整体 fail（§6 L1 规则）"
+    },
+    {
+      "id": "i2",
+      "channel": "git",
+      "expect": "pass",
+      "claimId": "c7",
+      "oracleSource": "README.md#L33-L36"
+    }
+  ],
+  "web": [
+    {
+      "id": "w1",
+      "kind": "slot-render",
+      "target": { "slot": "conversation.chat.assistant-actions", "marker": "style[data-plugin-css=\"dsh-read-aloud\"]" },
+      "claimId": "c1",
+      "oracleSource": "lib/client.js#L654-L678",
+      "notes": "执行标记代理：client.js 加载时注入以插件名为值的 style 标记，根视图即可观测——证明 apply() 已在浏览器执行（slot 注册同体执行）；按钮本体渲染依赖 assistant 消息"
+    },
+    {
+      "id": "w2",
+      "kind": "slot-render",
+      "target": { "slot": "settings.plugin.item", "marker": "data-read-aloud-card", "view": "settings" },
+      "claimId": "c3",
+      "oracleSource": "README.md#L11",
+      "notes": "需导航到 Settings › Plugins 页签后断言卡片 DOM"
+    },
+    {
+      "id": "w3",
+      "kind": "byte-identity",
+      "target": { "module": "client.js" },
+      "oracleSource": "package.json#L21-L41",
+      "notes": "页面实际拉取的 /plugins/<name>/client.js 与安装包 lib/client.js 逐字节一致（分发完整性）"
+    },
+    {
+      "id": "w4",
+      "kind": "rpc",
+      "target": { "path": "/read-aloud", "endpoint": "synthesize", "backend": "system", "platform": "linux" },
+      "claimId": "c6",
+      "oracleSource": "README.md#L20",
+      "notes": "linux 容器通道走 espeak 分支；win32 PowerShell 分支属 Sandbox 通道（D9）"
+    }
+  ],
+  "unit": [
+    {
+      "id": "u1",
+      "kind": "pure-function",
+      "target": "lib/client.js#chunkText",
+      "input": { "text": "句子一。句子二。……（>4000 字符连续文本）", "maxChars": 4000 },
+      "expect": { "每块长度上限": 4000, "切点": "句边界优先，其次空格，最后硬切" },
+      "claimId": "c5",
+      "oracleSource": "README.md#L13"
+    },
+    {
+      "id": "u2",
+      "kind": "schema-boundary",
+      "target": "lib/index.js#ReadAloudSettingsSchema",
+      "input": { "rate": 0.4 },
+      "expect": { "校验失败": true },
+      "claimId": "c3",
+      "oracleSource": "lib/index.js#L57-L62",
+      "notes": "rate 声明区间 [0.5, 2]；0.4 应被 schema 拒绝"
+    }
+  ],
+  "env": {
+    "needsBrowser": true,
+    "osMatrix": ["linux"]
+  }
+}

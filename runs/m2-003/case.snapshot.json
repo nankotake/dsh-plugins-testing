@@ -1,0 +1,14 @@
+{
+  "pluginName": "dsh-read-aloud",
+  "plugin": "github:nankotake/dsh-read-aloud",
+  "npmName": "dsh-read-aloud",
+  "profile": "web",
+  "kind": "web-ui",
+  "dshVersion": "0.1.1-rc.2",
+  "agentVersion": "m2-pipeline-0.1.0",
+  "resolvedVersion": "0.1.0 (commit eba9e3f84c7c3863e09178a4ec7625a186ac4463)",
+  "limitations": [
+    "会话内无 assistant 消息时单条朗读按钮不渲染（无 API key），按钮级交互断言依赖 fixtures 造数据，本 run 未覆盖",
+    "system 后端的 PowerShell TTS 分支属 Windows 语义，本 run 在 linux-container 通道不覆盖（D9：Sandbox 通道）"
+  ]
+}

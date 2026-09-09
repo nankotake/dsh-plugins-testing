@@ -1,0 +1,35 @@
+{
+  "runId": "m2-003",
+  "steps": {
+    "S1": {
+      "status": "done",
+      "artifact": "meta/profile.meta.json",
+      "at": "2026-09-09T09:57:40.775Z"
+    },
+    "S2": {
+      "status": "done",
+      "artifact": "s2.results.json",
+      "at": "2026-09-09T09:57:47.101Z"
+    },
+    "S3": {
+      "status": "done",
+      "artifact": "meta/testcases.meta.json",
+      "at": "2026-09-09T09:57:40.775Z"
+    },
+    "S4": {
+      "status": "done",
+      "artifact": "env.json",
+      "at": "2026-09-09T09:57:47.452Z"
+    },
+    "S5": {
+      "status": "done",
+      "artifact": "results.json",
+      "at": "2026-09-09T09:59:43.317Z"
+    },
+    "S6": {
+      "status": "done",
+      "artifact": "report.md",
+      "at": "2026-09-09T09:59:43.318Z"
+    }
+  }
+}

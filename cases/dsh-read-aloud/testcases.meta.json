@@ -20,15 +20,15 @@
     {
       "id": "w1",
       "kind": "slot-render",
-      "target": { "slot": "conversation.chat.assistant-actions", "marker": "data-read-aloud-action" },
+      "target": { "slot": "conversation.chat.assistant-actions", "marker": "style[data-plugin-css=\"dsh-read-aloud\"]" },
       "claimId": "c1",
-      "oracleSource": "README.md#L9",
-      "notes": "按钮渲染依赖会话内 assistant 消息（无 API key 不渲染）；当前以模块执行标记（style[data-plugin-css]）作代理断言"
+      "oracleSource": "lib/client.js#L654-L678",
+      "notes": "执行标记代理：client.js 加载时注入以插件名为值的 style 标记，根视图即可观测——证明 apply() 已在浏览器执行（slot 注册同体执行）；按钮本体渲染依赖 assistant 消息"
     },
     {
       "id": "w2",
       "kind": "slot-render",
-      "target": { "slot": "settings.plugin.item", "marker": "data-read-aloud-card" },
+      "target": { "slot": "settings.plugin.item", "marker": "data-read-aloud-card", "view": "settings" },
       "claimId": "c3",
       "oracleSource": "README.md#L11",
       "notes": "需导航到 Settings › Plugins 页签后断言卡片 DOM"
