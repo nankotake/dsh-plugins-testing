@@ -19,8 +19,8 @@ const STAGE = process.env.RUN_STAGE || "S5";
 const results = [];
 const startedAt = new Date().toISOString();
 
-function check(layer, claimId, name, status, evidence, notes) {
-  results.push({ layer, claimId, name, status, evidence, notes });
+function check(layer, claimId, name, status, evidence, notes, extra) {
+  results.push({ layer, claimId, name, status, evidence, notes, ...(extra ?? {}) });
   console.log(`[${status.toUpperCase()}] ${layer}/${name}`);
 }
 
@@ -308,7 +308,7 @@ async function unitByImport(tc) {
   if (isClient) {
     check("behavior", tc.claimId ?? null, `unit:${tc.id}`, "skipped", [
       { type: "stderr", detail: `client 侧模块（${file}）是浏览器 IIFE（window.__ModuleLoader__.load），无 Node 导出面——列入 needs-browser 清单` },
-    ], "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块");
+    ], "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块", { finding: "testability" });
     return;
   }
   try {
@@ -317,7 +317,7 @@ async function unitByImport(tc) {
     if (!fnName || typeof mod[fnName] !== "function") {
       check("behavior", tc.claimId ?? null, `unit:${tc.id}`, "skipped", [
         { type: "stderr", detail: `模块可导入但未导出 ${fnName ?? "目标函数"}——可测性发现：内部逻辑未导出` },
-      ], "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测");
+      ], "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测", { finding: "testability" });
       return;
     }
     // 有导出面：执行期望对账（expect 由 meta 声明，格式 v0 仅支持 { 校验失败: true } 的 schema-boundary）

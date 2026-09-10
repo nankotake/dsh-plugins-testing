@@ -1,0 +1,40 @@
+[
+  {
+    "id": "e1",
+    "area": "root",
+    "action": "打开 http://127.0.0.1:3080（networkidle）",
+    "observed": "title=\"DeepSeek Harness\"; 模块执行标记 style[data-plugin-css]=1",
+    "verdict": "pass",
+    "evidence": "01-root.png"
+  },
+  {
+    "id": "e2",
+    "area": "settings",
+    "action": "DOM 点击 \"Settings\" → 子页 \"Plugins\" → 查找设置卡片",
+    "observed": "候选 15 个可点元素，命中并点击（text=Settings aria=-）；data-read-aloud-card = 1（卡片真实渲染 ✓）",
+    "verdict": "pass",
+    "evidence": "02-settings.png"
+  },
+  {
+    "id": "e3",
+    "area": "session",
+    "action": "探索会话/新建对话入口（朗读按钮依赖会话内容）",
+    "observed": "新建会话类入口 2 个；会话内容需模型生成——当前环境无 API key，朗读按钮/朗读全部/出声验证依赖 fixtures 造数据（M3）",
+    "verdict": "note"
+  },
+  {
+    "id": "e4",
+    "area": "console",
+    "action": "收集整次探索的页面错误",
+    "observed": "无页面错误",
+    "verdict": "pass"
+  },
+  {
+    "id": "e5",
+    "area": "tts-base",
+    "action": "容器内 espeak 底座探针（docker exec：espeak -w /tmp/probe.wav）",
+    "observed": "espeak 1.48.15 可用并生成 100KB WAV——linux TTS 后端的声音生产底座确认；插件 RPC 链路到真实出声仍依赖浏览器会话（对应 w4）",
+    "verdict": "pass",
+    "evidence": "espeak --version + /tmp/probe.wav (100806B)"
+  }
+]

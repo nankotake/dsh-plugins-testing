@@ -7,7 +7,7 @@
     "platform": "linux-x64 (docker) / win32-x64 (orchestrator)",
     "node": "v24.20.0",
     "channel": "linux-container",
-    "timestamp": "2026-09-09T09:59:43.068Z",
+    "timestamp": "2026-09-10T03:39:15.945Z",
     "agentVersion": "m2-pipeline-0.1.0"
   },
   "pipeline": [
@@ -40,6 +40,11 @@
       "step": "S6",
       "status": "done",
       "artifact": "report.md"
+    },
+    {
+      "step": "S5e",
+      "status": "done",
+      "artifact": "exploratory.json"
     }
   ],
   "claims": [
@@ -140,8 +145,8 @@
       "status": "pass",
       "evidence": [
         {
-          "type": "stderr",
-          "detail": "Progress: resolved 1, reused 0, downloaded 1, added 1, done | Done in 4.4s using pnpm v11.21.0"
+          "type": "fs-diff",
+          "detail": "复用 run 目录中已安装的 profile（幂等重跑）"
         }
       ]
     },
@@ -177,7 +182,7 @@
       "evidence": [
         {
           "type": "stderr",
-          "detail": "dsh web 启动于 127.0.0.1:34277，零报错"
+          "detail": "dsh web 启动于 127.0.0.1:39369，零报错"
         }
       ]
     },
@@ -254,7 +259,8 @@
           "detail": "client 侧模块（lib/client.js）是浏览器 IIFE（window.__ModuleLoader__.load），无 Node 导出面——列入 needs-browser 清单"
         }
       ],
-      "notes": "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块"
+      "notes": "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块",
+      "finding": "testability"
     },
     {
       "layer": "behavior",
@@ -267,7 +273,8 @@
           "detail": "模块可导入但未导出 ReadAloudSettingsSchema——可测性发现：内部逻辑未导出"
         }
       ],
-      "notes": "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测"
+      "notes": "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测",
+      "finding": "testability"
     }
   ],
   "testSuites": [
@@ -282,6 +289,58 @@
     "iterations": 0,
     "trace": []
   },
+  "exploratory": [
+    {
+      "id": "e1",
+      "area": "root",
+      "action": "打开 http://127.0.0.1:3080（networkidle）",
+      "observed": "title=\"DeepSeek Harness\"; 模块执行标记 style[data-plugin-css]=1",
+      "verdict": "pass",
+      "evidence": "01-root.png"
+    },
+    {
+      "id": "e2",
+      "area": "settings",
+      "action": "DOM 点击 \"Settings\" → 子页 \"Plugins\" → 查找设置卡片",
+      "observed": "候选 15 个可点元素，命中并点击（text=Settings aria=-）；data-read-aloud-card = 1（卡片真实渲染 ✓）",
+      "verdict": "pass",
+      "evidence": "02-settings.png"
+    },
+    {
+      "id": "e3",
+      "area": "session",
+      "action": "探索会话/新建对话入口（朗读按钮依赖会话内容）",
+      "observed": "新建会话类入口 2 个；会话内容需模型生成——当前环境无 API key，朗读按钮/朗读全部/出声验证依赖 fixtures 造数据（M3）",
+      "verdict": "note"
+    },
+    {
+      "id": "e4",
+      "area": "console",
+      "action": "收集整次探索的页面错误",
+      "observed": "无页面错误",
+      "verdict": "pass"
+    },
+    {
+      "id": "e5",
+      "area": "tts-base",
+      "action": "容器内 espeak 底座探针（docker exec：espeak -w /tmp/probe.wav）",
+      "observed": "espeak 1.48.15 可用并生成 100KB WAV——linux TTS 后端的声音生产底座确认；插件 RPC 链路到真实出声仍依赖浏览器会话（对应 w4）",
+      "verdict": "pass",
+      "evidence": "espeak --version + /tmp/probe.wav (100806B)"
+    }
+  ],
+  "testabilityFindings": [
+    {
+      "name": "unit:u1",
+      "detail": "client 侧模块（lib/client.js）是浏览器 IIFE（window.__ModuleLoader__.load），无 Node 导出面——列入 needs-browser 清单",
+      "notes": "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块"
+    },
+    {
+      "name": "unit:u2",
+      "detail": "模块可导入但未导出 ReadAloudSettingsSchema——可测性发现：内部逻辑未导出",
+      "notes": "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测"
+    }
+  ],
   "summary": {
     "pass": 9,
     "fail": 0,

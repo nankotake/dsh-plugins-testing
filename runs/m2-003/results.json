@@ -6,8 +6,8 @@
     "stage": "S5",
     "dshVersion": "0.1.1-rc.2",
     "node": "v24.20.0",
-    "startedAt": "2026-09-09T09:57:48.020Z",
-    "finishedAt": "2026-09-09T09:59:43.068Z"
+    "startedAt": "2026-09-10T03:37:25.895Z",
+    "finishedAt": "2026-09-10T03:39:15.945Z"
   },
   "results": [
     {
@@ -30,8 +30,8 @@
       "status": "pass",
       "evidence": [
         {
-          "type": "stderr",
-          "detail": "Progress: resolved 1, reused 0, downloaded 1, added 1, done | Done in 4.4s using pnpm v11.21.0"
+          "type": "fs-diff",
+          "detail": "复用 run 目录中已安装的 profile（幂等重跑）"
         }
       ]
     },
@@ -67,7 +67,7 @@
       "evidence": [
         {
           "type": "stderr",
-          "detail": "dsh web 启动于 127.0.0.1:34277，零报错"
+          "detail": "dsh web 启动于 127.0.0.1:39369，零报错"
         }
       ]
     },
@@ -144,7 +144,8 @@
           "detail": "client 侧模块（lib/client.js）是浏览器 IIFE（window.__ModuleLoader__.load），无 Node 导出面——列入 needs-browser 清单"
         }
       ],
-      "notes": "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块"
+      "notes": "可测性发现：内部纯函数（如 chunkText）未导出，宿主侧无法直接单测；指路：插件可拆出可导出的纯函数模块",
+      "finding": "testability"
     },
     {
       "layer": "behavior",
@@ -157,7 +158,8 @@
           "detail": "模块可导入但未导出 ReadAloudSettingsSchema——可测性发现：内部逻辑未导出"
         }
       ],
-      "notes": "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测"
+      "notes": "人工复核指路：插件可导出该纯函数/Schema 以支持直接单测",
+      "finding": "testability"
     }
   ]
 }

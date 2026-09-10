@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "exploratory.json — S5e 探索式测试产物（AI 驱动，隔离环境内真浏览器）",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": ["id", "area", "action", "observed", "verdict"],
+    "additionalProperties": false,
+    "properties": {
+      "id": { "type": "string", "pattern": "^e[0-9]+$" },
+      "area": { "type": "string", "minLength": 1, "description": "探索区域，如 root/settings/session/tts-base" },
+      "action": { "type": "string", "minLength": 1, "description": "实际执行的动作" },
+      "observed": { "type": "string", "minLength": 1, "description": "实际观测到什么（外部事实，非推断）" },
+      "verdict": { "enum": ["pass", "fail", "note"] },
+      "evidence": { "type": "string", "description": "截图文件名/DOM 摘录等证据指针" }
+    }
+  }
+}

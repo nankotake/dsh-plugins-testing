@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, cpSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { renderReport } from "./render.ts";
-import { printGateResult, snapshotMeta, validateCase } from "./validate.ts";
+import { printGateResult, snapshotMeta, validateCase, validateExploratory } from "./validate.ts";
 import { loadState, saveState, mark, requireGate, type StepId } from "./workflow.ts";
 import { decideEnv } from "./s4.ts";
 
@@ -171,6 +171,14 @@ function cmdStep(step: StepId, runDir: string): number {
       code = dockerRun(runDir, c, "S5");
       if (code === 0 && existsSync(join(runDir, "results.json"))) ok("results.json");
       else fail("容器动态执行失败");
+      break;
+    }
+    case "S5e": {
+      // 探索式测试：AI 步骤——agent 在隔离环境内以真浏览器探索 UI，产出 exploratory.json（schema gate）
+      const g = validateExploratory(runDir);
+      printGateResult(runDir, g);
+      if (g.ok) ok("exploratory.json");
+      else fail("exploratory.json 缺失或校验失败——S5e 需要 agent 先完成隔离环境内的真浏览器探索");
       break;
     }
     case "S6": {

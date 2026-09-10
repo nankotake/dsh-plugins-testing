@@ -2,8 +2,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type StepId = "S1" | "S2" | "S3" | "S4" | "S5" | "S6";
-export const STEP_ORDER: StepId[] = ["S1", "S2", "S3", "S4", "S5", "S6"];
+export type StepId = "S1" | "S2" | "S3" | "S4" | "S5" | "S5e" | "S6";
+export const STEP_ORDER: StepId[] = ["S1", "S2", "S3", "S4", "S5", "S5e", "S6"];
 
 export type StepStatus = "pending" | "done" | "failed" | "skipped";
 export interface StepState {
@@ -24,10 +24,14 @@ function done(artifact: string): StepState {
   return { status: "done", artifact, at: now() };
 }
 
-/** 读取状态；不存在时初始化（兼容 legacy run：按现存产物推断）。 */
+/** 读取状态；不存在时初始化（兼容 legacy run：按现存产物推断）；新增步骤向后合并为 pending。 */
 export function loadState(runDir: string, runId: string): RunState {
   const p = join(runDir, "run.json");
-  if (existsSync(p)) return JSON.parse(readFileSync(p, "utf8"));
+  if (existsSync(p)) {
+    const st = JSON.parse(readFileSync(p, "utf8")) as RunState;
+    for (const s of STEP_ORDER) if (!st.steps[s]) st.steps[s] = { status: "pending" };
+    return st;
+  }
   const st: RunState = {
     runId,
     steps: Object.fromEntries(STEP_ORDER.map((s) => [s, { status: "pending" }])) as Record<StepId, StepState>,

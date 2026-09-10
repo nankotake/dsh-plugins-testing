@@ -72,13 +72,24 @@ export function validateCase(caseDir: string): GateResult {
   return { ok: errors.length === 0, errors };
 }
 
+/** S5e gate：校验 agent 产出的探索式测试发现（exploratory.json）。 */
+export function validateExploratory(runDir: string): GateResult {
+  const p = join(runDir, "exploratory.json");
+  if (!existsSync(p)) return { ok: false, errors: [`缺少 ${p} —— S5e 需要 agent 先在隔离环境内以真浏览器完成探索并产出该文件`] };
+  const data = loadJson(p);
+  if (!data.ok) return { ok: false, errors: [data.error] };
+  const errors: string[] = [];
+  validateAgainstSchema("exploratory", data.data, join(SCHEMA_DIR, "exploratory.schema.json"), errors);
+  return { ok: errors.length === 0, errors };
+}
+
 /** CLI 可读输出。 */
 export function printGateResult(caseDir: string, r: GateResult): void {
   if (r.ok) {
-    console.log(`[gate] ${caseDir} —— meta 校验通过`);
+    console.log(`[gate] ${caseDir} —— 校验通过`);
     return;
   }
-  console.error(`[gate] ${caseDir} —— meta 校验失败（${r.errors.length} 项）：`);
+  console.error(`[gate] ${caseDir} —— 校验失败（${r.errors.length} 项）：`);
   for (const e of r.errors) console.error(`  - ${e}`);
 }
 

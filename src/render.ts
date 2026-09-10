@@ -21,6 +21,9 @@ export function renderReport(caseDir: string, runDir: string, attributionPath?: 
         step, status: s.status, artifact: s.artifact ?? null, ...(s.note ? { note: s.note } : {}),
       }))
     : [];
+  const exploratoryPath = join(runDir, "exploratory.json");
+  const exploratory = existsSync(exploratoryPath) ? JSON.parse(readFileSync(exploratoryPath, "utf8")) : null;
+  const testabilityFindings = (results.results as any[]).filter((r) => r.finding === "testability");
 
   let attribution = null;
   const attrFile = attributionPath ?? (existsSync(join(runDir, "attribution.json")) ? join(runDir, "attribution.json") : null);
@@ -74,6 +77,10 @@ export function renderReport(caseDir: string, runDir: string, attributionPath?: 
       iterations: attribution?.iterations ?? (attribution ? 1 : 0),
       trace: attribution?.trace ?? [],
     },
+    exploratory,
+    testabilityFindings: testabilityFindings.length > 0
+      ? testabilityFindings.map((r: any) => ({ name: r.name, detail: r.evidence?.[0]?.detail, notes: r.notes }))
+      : [],
     summary,
     verdict,
     verdictReason,
@@ -110,6 +117,23 @@ function renderMd(r: any): string {
     lines.push("");
     lines.push(`## Loop 轨迹`);
     for (const t of r.loop.trace) lines.push(`- 第 ${t.round} 轮：[${t.attribution}] ${t.change}`);
+  }
+  if (r.exploratory?.length) {
+    lines.push("");
+    lines.push(`## 探索式测试发现（S5e，隔离环境内真浏览器）`);
+    lines.push("");
+    lines.push(`| 区域 | 动作 | 观测 | 判定 |`);
+    lines.push(`|------|------|------|------|`);
+    for (const e of r.exploratory) {
+      lines.push(`| ${e.area} | ${e.action.replace(/\|/g, "\\|")} | ${e.observed.replace(/\|/g, "\\|").slice(0, 160)}${e.evidence ? `（${e.evidence}）` : ""} | ${e.verdict} |`);
+    }
+  }
+  if (r.testabilityFindings?.length) {
+    lines.push("");
+    lines.push(`## 可测性发现（给插件作者的改进建议）`);
+    for (const t of r.testabilityFindings) {
+      lines.push(`- **${t.name}**：${t.detail ?? ""}${t.notes ? ` —— ${t.notes}` : ""}`);
+    }
   }
   lines.push("");
   lines.push(`> 机器可读版：report.json；声明的 source 引用与逐条证据见 JSON。`);
